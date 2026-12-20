@@ -35,7 +35,9 @@
     "verify": "npm run check && npm run prove",
     "verify:native": "node scripts/native.mjs src/cuts.rt",
     "test": "node test.mjs",
-    "test:proof": "node test.mjs --proof"
+    "test:proof": "node test.mjs --proof",
+    "test:mapper": "node formal/check.mjs && node scripts/test-comparator.mjs && node scripts/test-witness.mjs",
+    "test:fixtures": "node dogfood/sweep.mjs ky && node dogfood/sweep.mjs ts-pattern && node dogfood/report.mjs"
   },
   "engines": {
     "node": ">=24.3"

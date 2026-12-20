@@ -1,0 +1,35 @@
+name: Mapper proofs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mapper.yml'
+      - 'mapper/**'
+      - 'formal/**'
+      - 'dogfood/**'
+      - 'register.mjs'
+      - 'scripts/**'
+      - 'package*.json'
+      - 'test.mjs'
+      - 'src/**'
+permissions:
+  contents: read
+jobs:
+  mapper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: npm run setup:antt
+      - run: npm run test:mapper
+      - run: npm test && npm run test:proof && npm run verify
+      - name: Replay both 100-step sweeps on pinned production checkouts
+        run: npm run test:fixtures

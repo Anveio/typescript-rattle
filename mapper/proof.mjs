@@ -35,14 +35,14 @@ function checkDomain(fn) {
       if (["<","≤","≡"].includes(op)) bound(a,b,Number(op === "<"));
       if ([">","≥","≡"].includes(op)) bound(b,a,Number(op === ">"));
     }
-    if (!changed) return;
+    if (!changed) return fn.params.map(p => minimum.get(p.name));
   }
   empty();
 }
 
 // Use generated binders, never source text, in the emitted proof.
 function theorem(fn, index) {
-  checkDomain(fn);
+  const assignment = checkDomain(fn);
   const names = fn.params.map((_,i) => "x" + i);
   const vars = new Map(fn.params.map((p,i) => [p.name, names[i]]));
   const goals = [];
@@ -72,7 +72,14 @@ function theorem(fn, index) {
   goals.push(...fn.ensures.map(comparison));
   const name = "obligation" + index;
   const conclusion = goals.map(g => "(" + g + ")").join(" × ");
-  return "\npub " + name + " : (" + names.join(" ") + " : ℕ) → " +
+  // A dependent tuple certifies that the exact hypotheses of the theorem
+  // have at least one solution. AnTT rechecks the proposed inputs itself.
+  const witness = "witness" + index;
+  const binders = names.map(n => "(" + n + " : ℕ)").join(" × ");
+  const domain = hypotheses.map(h => "(" + h + ")").join(" × ");
+  return "\npub " + witness + " : " + binders + " × (" + domain + ")\n" +
+    witness + " = (" + assignment.join(", ") + ", omega)\n" +
+    "\npub " + name + " : (" + names.join(" ") + " : ℕ) → " +
     hypotheses.join(" → ") + " → " + conclusion + "\n" +
     [name,...names,...hypotheses.map((_,i) => "h"+i)].join(" ") + " = omega\n";
 }
@@ -80,6 +87,12 @@ function theorem(fn, index) {
 export function prove(source) {
   const functions = readModule(source);
   const proof = prelude + functions.map(theorem).join("");
+  checkAnTT(proof,functions);
+  return {proof,project,functions:functions.map(fn=>fn.name)};
+}
+
+// Check a standalone, trusted proof module. Only prove() links it to source.
+export function checkAnTT(proof,functions = []) {
   const dir = mkdtempSync(join(tmpdir(),"ts-rattle-"));
   try {
     mkdirSync(join(dir,"src"));
@@ -91,13 +104,13 @@ export function prove(source) {
     if (r.error?.code === "ENOENT") fail(0,"AnTT missing. Run npm run setup:antt or set ANTT to its executable.");
     if (r.error) throw r.error;
     const log = r.stdout + r.stderr;
-    if (r.status !== 0 || !log.includes("0 rejected, 0 with holes") || !log.includes("1 library checked together")) {
-      const index = Number(log.match(/in .obligation(\d+)/)?.[1] ?? 0);
-      const fn = functions[index] ?? functions[0];
+    if (r.status !== 0 || !/, 0 rejected, 0 with holes\s*$/m.test(log) || !/: 1 library checked together:/.test(log)) {
+      const failure = log.match(/in .(obligation|witness)(\d+)/);
+      const fn = functions[Number(failure?.[2] ?? 0)] ?? functions[0];
+      const goal = failure?.[1] === "witness" ? "a valid input witness" : "arithmetic safety and postconditions";
       const detail = log.split("\n").find(line => /Refused|Mismatch|Error|error:/.test(line));
-      fail(fn.start,"AnTT could not prove arithmetic safety and postconditions for " + fn.name +
+      fail(fn?.start ?? 0,"AnTT could not prove " + goal + " for " + (fn?.name ?? "this module") +
         ". " + (detail ?? log).slice(0,360));
     }
-    return {proof,project,functions:functions.map(fn=>fn.name)};
   } finally { rmSync(dir,{recursive:true,force:true}); }
 }

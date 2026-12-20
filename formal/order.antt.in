@@ -1,0 +1,107 @@
+-- Independent semantics for the singleton, unsigned decimal branch of rules.txt.
+-- The generator inserts the production table, not an oracle for comparison.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌<◌, ◌≤◌
+infix 4 ◌≡◌
+abbrev ◌≡◌ : ℕ → ℕ → Type 0
+a ≡ b = Path ℕ a b
+
+pub data Rel : Type 0 where
+  lt : Rel
+  eq : Rel
+  gt : Rel
+
+abbrev Meaning : Rel → ℕ → ℕ → Type 0
+Meaning lt x y = x < y
+Meaning eq x y = x ≡ y
+Meaning gt x y = y < x
+
+-- DIGITS
+
+pub data Sequence : Type 0 where
+  nil : Sequence
+  cons : Digit → Sequence → Sequence
+
+-- base is ten to the number of digits. Empty tails have base one.
+abbrev base : Sequence → ℕ
+base nil = 1
+base (cons d ds) = 10 * base ds
+
+abbrev value : Sequence → ℕ
+value nil = 0
+value (cons d ds) = numeral d * base ds + value ds
+
+bounded : (xs : Sequence) → value xs < base xs
+bounded nil = omega
+bounded (cons d xs) = digitBound d (base xs) (value xs) (bounded xs)
+
+-- LOWER
+
+sameHead : (r : Rel) (a x y : ℕ) → Meaning r x y → Meaning r (a + x) (a + y)
+sameHead lt a x y h = omega
+sameHead eq a x y h = omega
+sameHead gt a x y h = omega
+
+-- Equal base on the right is a separate binder to avoid assuming syntactic equality.
+headCorrect : (a b : Digit) (r : Rel) (k l x y : ℕ) → k ≡ l → x < k → y < l →
+  Meaning r x y → Meaning (choose a b r) (numeral a * k + x) (numeral b * l + y)
+-- CASES
+
+abbrev lex : Sequence → Sequence → Rel
+lex nil ys = eq
+lex (cons d ds) nil = gt
+lex (cons d ds) (cons e es) = choose d e (lex ds es)
+
+lexCorrect : (xs ys : Sequence) → base xs ≡ base ys → Meaning (lex xs ys) (value xs) (value ys)
+lexCorrect nil nil h = omega
+lexCorrect nil (cons b ys) h = omega (bounded ys)
+lexCorrect (cons a xs) nil h = omega (bounded xs)
+lexCorrect (cons a xs) (cons b ys) h =
+  headCorrect a b (lex xs ys) (base xs) (base ys) (value xs) (value ys)
+    (omega) (bounded xs) (bounded ys) (lexCorrect xs ys (omega))
+
+abbrev lengths : Sequence → Sequence → Rel
+lengths nil nil = eq
+lengths nil (cons b ys) = lt
+lengths (cons a xs) nil = gt
+lengths (cons a xs) (cons b ys) = lengths xs ys
+
+abbrev Size : Rel → ℕ → ℕ → Type 0
+Size lt x y = 10 * x ≤ y
+Size eq x y = x ≡ y
+Size gt x y = 10 * y ≤ x
+
+grow : (r : Rel) (x y : ℕ) → Size r x y → Size r (10 * x) (10 * y)
+grow lt x y h = omega
+grow eq x y h = omega
+grow gt x y h = omega
+
+lengthCorrect : (xs ys : Sequence) → Size (lengths xs ys) (base xs) (base ys)
+lengthCorrect nil nil = omega
+lengthCorrect nil (cons b ys) = omega (bounded ys)
+lengthCorrect (cons a xs) nil = omega (bounded xs)
+lengthCorrect (cons a xs) (cons b ys) = grow (lengths xs ys) (base xs) (base ys) (lengthCorrect xs ys)
+
+-- For a nonempty decimal string with at least two digits, require a nonzero
+-- leading digit. A one-digit representation may be zero.
+abbrev Canonical : Sequence → Type 0
+Canonical xs = (10 ≤ base xs) × (100 ≤ base xs → base xs ≤ 10 * value xs)
+
+abbrev preferLength : Rel → Rel → Rel
+preferLength lt r = lt
+preferLength eq r = r
+preferLength gt r = gt
+
+combine : (r : Rel) (xs ys : Sequence) → Size r (base xs) (base ys) →
+  Canonical xs → Canonical ys → Meaning (preferLength r (lex xs ys)) (value xs) (value ys)
+combine lt xs ys h (nx, fx) (ny, fy) = omega (bounded xs, fy (omega))
+combine eq xs ys h cx cy = lexCorrect xs ys h
+combine gt xs ys h (nx, fx) (ny, fy) = omega (bounded ys, fx (omega))
+
+abbrev order : Sequence → Sequence → Rel
+order xs ys = preferLength (lengths xs ys) (lex xs ys)
+
+pub orderCorrect : (xs ys : Sequence) → Canonical xs → Canonical ys →
+  Meaning (order xs ys) (value xs) (value ys)
+orderCorrect xs ys cx cy = combine (lengths xs ys) xs ys (lengthCorrect xs ys) cx cy
+
+-- POLICY

@@ -4,3 +4,4 @@ node_modules/
 .rattle-proofs/
 *.tgz
 bench/run/
+dogfood/run/
