@@ -61,3 +61,9 @@ bun run test:self                     # model proofs, source mutations and real 
 Inspect the checked models under `.rattle-proofs/self/*/src/Lib.antt`. AnTT, its native naturals, the host toolchains and the model-to-source correspondence remain in the trust base.
 
 [The integration test](dogfood.mjs) compiles copies of the actual implementation. Three incorrect literal calls must fail at their call sites. Four edited Rattle bodies must still type-check and then fail in proof mode for the intended function. [The protocol test](protocol.mjs) exercises a UTF-8 sequence split across writes, UTF-16 mapping slices, recovery and malformed frames. These are executable regression tests.
+
+## Why keep the native verdict separate?
+
+The [pinned Rattle rules](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/rules.bzl#L515-L517) give no verdict for a Rattle image joined into a host application. A program using foreign contracts would also need to state and trust those contracts. The [upstream threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md#with-foreign-code) explains the distinction.
+
+The [closed client](native/driver.rt) instead has a checked return value, no foreign calls and no requested axioms. Upstream's [core library](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/library/core/BUILD.bazel#L12-L17) contains exempt modules. We make no claim about those modules. The program proof checks the code reachable from the client. [Replay the production bindings](../bench/self/check-host.mjs) to test the host side on Bun or Node.
