@@ -1,0 +1,52 @@
+# How much does it cost to add one proof?
+
+We tested a choice an agent faces when adding verification to an existing TypeScript program. Should it move only the function that needs a guarantee into Rattle, or port the whole module?
+
+In this small experiment, getting one function checked took **61% fewer generated tokens** and **39% less agent time**. The complete port cost 2.55 times as many generated tokens for eight times as many functions. Which one is worth doing depends on how much of the program needs a proof.
+
+## What changed
+
+The [fixture](timeline.ts) is an eight-function, hand-written TypeScript module for a 60 fps editing timeline with 48 kHz audio. It is a controlled example. We have no measurement here for migrating an entire production app.
+
+* **One function.** Move `frame_count` into a `.rt` file with a checked contract. Keep seven functions in TypeScript.
+* **All eight.** Reimplement the entire module in Rattle with one or more preconditions and a postcondition per function. All eight functions now have proofs within the specified domains.
+
+We gave both groups the same TypeScript source, a small syntax example, the exact requirements for their assigned functions and a ready-to-run harness. The harness uses the content mapper in both groups so callers stay the same. This measures the effect of **migration scope**. It cannot isolate the mapper's contribution against writing bindings by hand.
+
+![Generated and total tokens across both groups](tokens.svg)
+
+| Five runs per group, summed unless noted | All eight | One function | Reduction |
+|---|---:|---:|---:|
+| First-attempt passes | 5/5 | 5/5 | — |
+| Generated tokens | 3,199 | 1,256 | 60.7% |
+| Uncached input plus output | 10,828 | 7,688 | 29.0% |
+| All tokens including cached input | 399,265 | 373,250 | 6.5% |
+| Agent time | 96.80 s | 58.91 s | 39.1% |
+| Generated tokens per checked function | 80.0 | 251.2 | — |
+
+A strong reason to port the whole module is that the agent can spread the cost of reading the task and using tools across eight similar functions. The smaller port left the other seven functions outside the proof. We also provided all the contracts. On a new project, working out the right specification could cost more than writing the code.
+
+![Elapsed seconds for all five pairs of agent sessions](time.svg)
+
+## How we measured it
+
+Each of the ten independent Codex sessions used the same model with a fresh conversation and a different work directory. Assignments alternated within five pairs in a fixed [order](prepare.mjs). Some sessions overlapped. Each agent had a maximum of four attempts. [All submissions](solutions) are included, including duplicates.
+
+The [local checker](check.mjs) compares each signature and contract with the [supplied specification](spec.mjs), checks known valid and invalid calls through TypeScript, and compares results against the TypeScript original on 23 valid input tuples across the eight functions. It checks rejection at runtime for every migrated function. The unmodified functions run directly in TypeScript. AnTT checks the translated arithmetic obligations. Results are scoped to the specified `u32` domains. For example, the trim function has explicit bounds on the original duration and amounts removed.
+
+The [CSV](runs.csv) records final task duration and usage counters for each agent session. Total tokens include cached input once. Uncached input plus output subtracts the cached input. The totals include the agent environment and tool responses, which explains the large input counts. Median total tokens fell only 1.7%. Usage is sensitive to caching and one short input history in the smaller group. The timed work includes local checking and excludes preparation, installing dependencies, integration wiring, native CI, evaluation and writing this report. Seconds are summed across sessions. Neither token counts nor wall time measure CPU or monetary cost.
+
+## Reproduce
+
+From the [repo root](../README.md), install dependencies and build AnTT or set `ANTT` to an absolute path. These commands recheck the submitted solutions and regenerate the charts using the historical measurements. They make no agent calls.
+
+```sh
+node bench/replay.mjs
+node bench/charts.mjs
+```
+
+To collect new measurements, run `node bench/prepare.mjs` in a clean checkout and assign each `bench/run/kNN` directory to a fresh agent. Give it only the following prompt with the directory substituted. Filesystem isolation in the pilot was by instruction.
+
+> Independent coding trial. In <directory> read TASK.md and complete it. Work only in that directory, use no web, memory or other directories, and do not inspect the checker implementation. Report success or failure and attempt count.
+
+Capture each session's final counters, including failed work. For a stronger follow-up, choose the module before inspecting the results, supply the same target coverage to both groups and add an agent writing its own TypeScript bindings.

@@ -37,7 +37,7 @@ Only the recognized expression language is modeled. `requires` compares individu
 
 The checker rejects contradictory preconditions. For each function, the generated theorem assumes the parameter bounds and preconditions, proves every operation is in range and substitutes the result into each postcondition. A function with no `ensures` has only arithmetic safety obligations. AnTT’s `omega` tactic may fail on nonlinear expressions. AnTT and its native natural-number extension, the parser, the source translation and the Node implementation are trusted. A changed JavaScript implementation needs its own tests.
 
-## Optional native verification
+## Native verification
 
 On x86-64 Linux with AVX2, prepare a trusted, writable [upstream checkout](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md) at the pinned revision. Follow upstream bootstrapping instructions and make Bazelisk available as `bazel`. Set `RATTLE_ROOT` to the `rattle/` subdirectory containing `build/rattle`.
 
@@ -46,4 +46,12 @@ RATTLE_ROOT=/path/to/checkout/rattle npm run verify:native
 RATTLE_ROOT=/path/to/checkout/rattle node scripts/native.mjs src/cuts.rt
 ```
 
-The wrapper copies each trusted file into a temporary standalone `rattle_library` inside that checkout and invokes a proof-enabled Bazel build with the default tactic. It cleans up the temporary package. The wrapper has been exercised with mock Bazel on macOS. A real native build still needs validation on the supported platform. Native checking and Node execution are separate.
+The wrapper copies each trusted file into a temporary standalone `rattle_library` inside that checkout and invokes a proof-enabled Bazel build with the default tactic. It cleans up the temporary package. [The first x86-64 run](https://github.com/Anveio/typescript-rattle/actions/runs/50615388220) proved both examples and rejected the false postcondition on the expected return goal. The workflow only runs on a manual dispatch or selected changes on main. For new trusted examples, add the files explicitly to the native verification step. Keep a known bad case that must fail on its intended goal.
+
+The [workflow](.github/workflows/native.yml) uses a [pinned community setup action](https://github.com/CS21B043/setup-rattle/blob/904e1c6fca6a3562a1964d2b281451dd12ba0316/action.yml) and an unofficial bootstrap of Rattle revision `3237c1496bb7566637d2bacf51c67d8c984d4e56`. It independently checks the [reported compiler SHA-256](https://github.com/anthropics/rattle/issues/13) and fetches upstream sources at that revision. The binary has no Anthropic release signature. To avoid trusting a community binary, bootstrap it locally following upstream’s instructions. The Linux job uses read-only repository permissions, no persisted checkout credentials and no shared proof cache. Do not run arbitrary PR code with secrets.
+
+### Going beyond arithmetic
+
+For a complete crate, preserve the project's own dependencies, `proofs/`, `specs/` and Bazel rules. Follow [upstream’s external module example](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/outside) and build its proof-enabled target with `bazel build --override_module=rattle="$RATTLE_ROOT" //your/package:target`. Our single-file helper only covers standalone modules with the default tactic.
+
+Keep complex code behind a narrow public interface. A compiler-backed declaration generator could read the packed [interface data](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/cli/src/disk.rt#L110-L120). [Those interfaces omit source positions](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/resolve/src/interface.rt#L37-L43). Type and contract mappings, editor locations and a runtime bridge to the compiled artifact each need separate work. Native library proofs do not certify the Node implementation.

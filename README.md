@@ -1,5 +1,7 @@
 # TypeScript × Rattle
 
+[![Native Rattle](https://github.com/Anveio/typescript-rattle/actions/workflows/native.yml/badge.svg)](https://github.com/Anveio/typescript-rattle/actions/workflows/native.yml)
+
 Import a `.rt` file from TypeScript. Catch invalid literal arguments with `tsc` and use [AnTT](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt) to prove arithmetic bounds and postconditions at build time.
 
 ```rust
@@ -63,6 +65,14 @@ This experimental [content mapper](https://www.typescriptlang.org/docs/handbook/
 
 TypeScript checks literal calls. The Node hook interprets the parsed arithmetic with exact integers and checks dynamic inputs, intermediate bounds and postconditions. AnTT checks the translated natural-number model for all inputs satisfying the preconditions. The parser, translation and runtime remain trusted. The rest of the TypeScript program is outside the proof.
 
-For an optional native Rattle library build on x86-64 Linux, see [AGENTS.md](AGENTS.md). That path needs a bootstrapped compiler and has only been tested with a mock build tool here.
+## Native Rattle on GitHub Actions
+
+The [Linux workflow](.github/workflows/native.yml) runs Rattle’s own compiler with proofs enabled. It [verified](https://github.com/Anveio/typescript-rattle/actions/runs/50615388220) both the imported example and a [branching function](native/distance.rt) outside the mapper grammar, then rejected a deliberately false postcondition. Native verification can cover code the TypeScript mapper cannot yet expose.
+
+The workflow uses a pinned, unofficial compiler build with a [checksum reported by independent builders](https://github.com/anthropics/rattle/issues/13). See [AGENTS.md](AGENTS.md#native-verification) to use a local source build. The Node hook still executes the JavaScript interpreter.
+
+## How much agent work does a smaller port save?
+
+We asked five agents to migrate one function and five to port all eight functions of a small TypeScript module. The one-function change used **61% fewer generated tokens** and **6.5% fewer total tokens**. It also left seven functions outside the proof. [Charts, source, timings and reproduction instructions](bench/README.md).
 
 [Extending the mapper](AGENTS.md) · [Rattle guide](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md) · [MIT license](LICENSE)
