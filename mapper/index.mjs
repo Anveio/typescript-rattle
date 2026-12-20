@@ -1,31 +1,16 @@
-import { readFileSync } from "node:fs";
-import { readInterface } from "./interface.mjs";
+import { transform } from "./generate.mjs";
+import { prove } from "./proof.mjs";
 
-const rules = readFileSync(new URL("rules.txt", import.meta.url), "utf8");
-
-function transform(source) {
-  let api;
-  try { api = readInterface(source); }
-  catch (err) {
-    const start = Math.max(0, source.indexOf("requires"));
-    return {extension:".ts", text:"export {};", diagnostics:[
-      {start, length: Math.min(8,source.length-start), code:101, messageText:err.message}
-    ]};
+function mappedSource(source) {
+  const mapped = transform(source);
+  if (process.env.RATTLE_PROVE === "1" && !mapped.diagnostics?.length) {
+    try { prove(source); }
+    catch (error) {
+      const start = error.start ?? 0;
+      mapped.diagnostics = [{ start, length: 1, code: 102, messageText: error.message }];
+    }
   }
-  const {name,a,b,op,condition,offsets} = api;
-  const mappings = [];
-  let text = rules + "\n/** Input validation only. Requires " + condition + ". */\nexport declare const ";
-  function identifier(s,i) {
-    mappings.push([text.length,s.length,offsets[i],s.length,0,1|8|64]);
-    text += s;
-  }
-  identifier(name,0);
-  text += ': { readonly requires: "'+condition+'"; check<const A extends number, const B extends number>(...args: [';
-  identifier(a,1);
-  text += ': A, ';
-  identifier(b,2);
-  text += ': B] & Requirement<A, B, "'+op+'", "requires { '+condition+' }">): readonly [A, B] };\n';
-  return {extension:".ts",text,mappings};
+  return mapped;
 }
 
 function handle(method,params) {
@@ -33,7 +18,7 @@ function handle(method,params) {
     case "initialize": return {positionEncoding:"utf-16", diagnosticSource:"rattle"};
     case "openProject": return {};
     case "closeProject": return null;
-    case "transform": return transform(params.content);
+    case "transform": return mappedSource(params.content);
     default: throw new Error("Unknown method "+method);
   }
 }

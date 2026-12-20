@@ -1,2 +1,5 @@
 node_modules/
 .check-*/
+.tools/
+.rattle-proofs/
+*.tgz

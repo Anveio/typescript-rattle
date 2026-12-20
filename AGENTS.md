@@ -1,10 +1,49 @@
-# TypeScript content mapper for Rattle
+# Extending TypeScript × Rattle
 
-Start with Node 26. Run `npm ci --ignore-scripts`, `npm run check` and `npm test`. The check allows TypeScript to execute the local mapper. Inspect it before running code from an unfamiliar checkout.
+The repo contains a [TypeScript content mapper](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html), a Node runtime and a proof generator. Read [the example](src/cuts.rt) before editing. Test with Node 26, npm and the pinned TypeScript version.
 
-1. Read `src/cuts.rt` and `src/example.ts`. The demo exposes a precondition check on a TypeScript import of a Rattle file.
-2. Edit `mapper/interface.mjs` to recognize more signatures or contracts. The compiler and the Node loader share this parser.
-3. Keep the virtual module in `mapper/index.mjs`, type rules in `mapper/rules.txt` and runtime checks in `register.mjs` consistent. Report unsupported contracts explicitly.
-4. Add tests in `test.mjs` for accepted calls, rejected calls and dynamic values. Check that an edit to the Rattle contract changes the TypeScript result.
+```sh
+npm ci --ignore-scripts
+npm run check
+npm run demo
+npm test
+```
 
-The current mapper recognizes one two-argument u32 signature and an ordering precondition. It does not compile a Rattle body, verify a postcondition or execute a Rattle function.
+## Where to make a change
+
+| File | Responsibility |
+|---|---|
+| [mapper/interface.mjs](mapper/interface.mjs) | Parse the supported grammar into one shared representation. Keep UTF-16 source positions and reject unsupported syntax. |
+| [mapper/generate.mjs](mapper/generate.mjs) and [rules.txt](mapper/rules.txt) | Produce virtual TypeScript declarations, source mappings and type-level checks for numeric literals. |
+| [mapper/index.mjs](mapper/index.mjs) | Serve JSON-RPC on stdio. Keep stdout reserved for framed responses. Emit syntax diagnostics as `rattle101` and proof failures as `rattle102`. |
+| [register.mjs](register.mjs) | Interpret the parsed tree in Node. Validate dynamic inputs and all intermediate operations. `.check` only validates inputs. |
+| [mapper/proof.mjs](mapper/proof.mjs) | Translate each function into an AnTT theorem over natural numbers. Check intermediate arithmetic safety and every postcondition. |
+| [scripts/prove.mjs](scripts/prove.mjs) | Rebuild proof files from disk, run AnTT with its cache disabled and record digests on success. |
+| [test.mjs](test.mjs) | Exercise the real compiler and runtime in temporary projects, including negative cases. |
+
+The root package manifest serves consumers installing from GitHub. The local `file:mapper` development dependency lets this repository run the same mapper before installation elsewhere. Keep the manifests consistent.
+
+## Extension checklist
+
+1. Select a small rule from the pinned [Rattle guide](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md). Write a passing example, a bad literal, a bad dynamic argument, and a type-correct implementation that violates its contract.
+2. Update the shared parser first. Keep code expressions and specification expressions distinct. A subtraction in a `u32` body needs a proof that the result cannot be negative. A subtraction in a natural-number specification saturates at zero.
+3. Implement the change in every affected layer. Preserve literal inference, function and argument spans, and conservative checks on unions. Avoid evaluating user-provided source or inserting unparsed text into proof terms.
+4. Test `npm run verify` and `npm run test:proof` with `ANTT` set to the absolute checker path, or build it with `npm run setup:antt` first. Inspect the generated theorem. The pinned upstream revision is in [scripts/setup-antt.sh](scripts/setup-antt.sh).
+5. Check that an invalid edit produces the intended failure. A tactic refusal may indicate a missing lemma. Never treat that alone as a concrete bug. Do not skip a clause or enable unproved builds to make a test pass.
+
+## Proof boundaries
+
+Only the recognized expression language is modeled. `requires` compares individual parameters or constants with `<`, `≤`, `>`, `≥` or `≡`. Separate AnTT operators from names with spaces. Multiple clauses are conjunctive. Function bodies may use parentheses. Each expression has a limit of 128 atoms or groups. There is no control flow, user-defined types, imports between Rattle modules or native execution in the Node loader.
+
+The checker rejects contradictory preconditions. For each function, the generated theorem assumes the parameter bounds and preconditions, proves every operation is in range and substitutes the result into each postcondition. A function with no `ensures` has only arithmetic safety obligations. AnTT’s `omega` tactic may fail on nonlinear expressions. AnTT and its native natural-number extension, the parser, the source translation and the Node implementation are trusted. A changed JavaScript implementation needs its own tests.
+
+## Optional native verification
+
+On x86-64 Linux with AVX2, prepare a trusted, writable [upstream checkout](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md) at the pinned revision. Follow upstream bootstrapping instructions and make Bazelisk available as `bazel`. Set `RATTLE_ROOT` to the `rattle/` subdirectory containing `build/rattle`.
+
+```sh
+RATTLE_ROOT=/path/to/checkout/rattle npm run verify:native
+RATTLE_ROOT=/path/to/checkout/rattle node scripts/native.mjs src/cuts.rt
+```
+
+The wrapper copies each trusted file into a temporary standalone `rattle_library` inside that checkout and invokes a proof-enabled Bazel build with the default tactic. It cleans up the temporary package. The wrapper has been exercised with mock Bazel on macOS. A real native build still needs validation on the supported platform. Native checking and Node execution are separate.

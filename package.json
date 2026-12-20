@@ -1,13 +1,47 @@
 {
-  "name": "rattle-mapper-demo",
-  "private": true,
+  "name": "typescript-rattle",
+  "version": "0.1.0",
+  "description": "Import Rattle arithmetic into TypeScript, check calls and prove contracts with AnTT.",
   "type": "module",
+  "license": "MIT",
+  "private": true,
+  "repository": "github:Anveio/typescript-rattle",
+  "exports": {
+    "./register": "./register.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "mapper",
+    "scripts",
+    "register.mjs",
+    "AGENTS.md"
+  ],
+  "typescript": {
+    "contentMapper": {
+      "exec": [
+        "node",
+        "mapper/index.mjs"
+      ],
+      "extensions": [
+        ".rt"
+      ]
+    }
+  },
   "scripts": {
     "check": "tsc --noEmit --runExternalCode",
-    "test": "node test.mjs"
+    "demo": "node --import ./register.mjs src/example.ts",
+    "setup:antt": "sh scripts/setup-antt.sh",
+    "prove": "node scripts/prove.mjs",
+    "verify": "npm run check && npm run prove",
+    "verify:native": "node scripts/native.mjs src/cuts.rt",
+    "test": "node test.mjs",
+    "test:proof": "node test.mjs --proof"
+  },
+  "engines": {
+    "node": ">=24.3"
   },
   "devDependencies": {
-    "typescript": "7.1.2",
-    "local-rt-mapper": "file:mapper"
+    "local-rt-mapper": "file:mapper",
+    "typescript": "7.1.2"
   }
 }

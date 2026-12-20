@@ -16,10 +16,20 @@ type LexOrder<A extends Digit[], B extends Digit[]> =
 type Order<A extends Digit[], B extends Digit[]> =
   LengthOrder<A,B> extends 0 ? LexOrder<A,B> : LengthOrder<A,B>
 type Decimal<N extends number> = Digits<`${N}`>
-type U32<N extends number> = number extends N ? true :
-  Decimal<N> extends [] ? false : Order<Decimal<N>, Decimal<4294967295>> extends 1 ? false : true
-type Requirement<A extends number, B extends number, Op extends "<"|"≤", Msg extends string> =
-  false extends U32<A> | U32<B> ? { "expected u32 arguments": never } :
+// Distribute over literal unions so that every possible value must fit.
+type U32<N extends number> = N extends unknown ?
+  number extends N ? true :
+  Decimal<N> extends [] ? false :
+  Order<Decimal<N>, Decimal<4294967295>> extends 1 ? false : true
+  : never
+type U32Arg<N extends number> =
+  false extends U32<N> ? { "expected u32 arguments": never } : unknown
+
+// Independent arguments may be any pair from their respective unions.
+type PairOrders<A extends number, B extends number> =
+  A extends unknown ? B extends unknown ? Order<Decimal<A>, Decimal<B>> : never : never
+type AllowedOrders = { "<": -1, "≤": -1 | 0, ">": 1, "≥": 1 | 0, "≡": 0 }
+type Requirement<A extends number, B extends number, Op extends keyof AllowedOrders, Msg extends string> =
+  false extends U32<A> | U32<B> ? unknown :
   number extends A | B ? unknown :
-  Order<Decimal<A>,Decimal<B>> extends (-1 | (Op extends "≤" ? 0 : never)) ?
-    unknown : { [Key in Msg]: never }
+  [PairOrders<A, B>] extends [AllowedOrders[Op]] ? unknown : { [Key in Msg]: never }
