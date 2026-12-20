@@ -5,7 +5,7 @@
 
 Move one function to [Rattle](https://github.com/anthropics/rattle) and keep its callers in TypeScript. This open-source TypeScript 7.1 content mapper checks literal arguments at compile time. Bun runs the function and checks dynamic inputs. AnTT can prove its arithmetic contracts at build time.
 
-[Migration guide](docs/typescript-to-rattle-migration.md) · [Ky production case study](ky/README.md) · [Agent instructions](AGENTS.md) · [Benchmark data](bench/README.md)
+[TypeScript to Rattle migration guide](https://anveio.github.io/typescript-rattle/) · [Ky production case study](ky/README.md) · [Agent instructions](AGENTS.md) · [Benchmark data](bench/README.md)
 
 ```ts
 import { frame_count } from "./cuts.rt";
@@ -72,7 +72,8 @@ Run `bun --bun run tsc --noEmit --runExternalCode` and `bun --preload typescript
 
 The adapter supports public `u32` functions, `+`, `-`, `*`, tail-position `if` / `else`, bounded inputs and conditional postconditions. Unsupported syntax produces a diagnostic. Bun and Node interpret the supported expressions using exact integers. The [native Linux workflow](.github/workflows/native.yml) separately verifies trusted Rattle modules with a pinned [community compiler build](https://github.com/anthropics/rattle/issues/13).
 
-* [Ky on TypeScript 7.1](ky/README.md) shows a working migration of retry-header decisions and checks additional properties against Ky's original TypeScript. Substantial parts of the HTTP client remain unverified.
+* [Ky on TypeScript 7.1](ky/README.md) shows a working migration of retry-header decisions and checks additional properties against Ky's original TypeScript. The 44 functions with checked properties account for 10.07% of emitted JavaScript tokens. The full client remains unverified.
+* [A five-byte progress counterexample](examples/ky-progress/README.md) shows how a malformed header can make the reported percentage decrease by one floating-point step.
 * [Mapper proofs](formal/README.md) cover the decimal comparison model and both directions of the comparison translations. Another 1,187 TypeScript assertions exercise real compiler behavior. The parser, source translation, correspondence with the models and JavaScript runtime remain trusted.
 * [Timing and token experiments](bench/README.md) measured 9.3–10.1× faster invalid-call feedback than warm native proof builds in two runs. Native builds also verify the implementation. The eight-function benchmark measures different migration scopes. It cannot predict the cost of rewriting Ky.
 
