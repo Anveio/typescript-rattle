@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import {mkdirSync,readFileSync,rmSync,writeFileSync} from "node:fs";
-import {checkAnTT,lowerBounds,proposition} from "../mapper/proof.mjs";
+import {checkAnTT,lowerBounds,proposition} from "../mapper/proof.ts";
 import {model} from "./generate.mjs";
 import {lowering} from "./lowering.mjs";
 
-const rules=readFileSync(new URL("../mapper/rules.txt",import.meta.url),"utf8");
+const rules=readFileSync(new URL("../mapper/rules.ts",import.meta.url),"utf8");
 const out=new URL("../.rattle-proofs/ordering/",import.meta.url);
 rmSync(new URL("src/Lib.antt",out),{force:true});
 const order=model(rules);

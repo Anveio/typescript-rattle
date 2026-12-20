@@ -15,18 +15,20 @@ Use `bun docs-build.mjs` after editing the migration guide. Check the generated 
 
 | File | Responsibility |
 |---|---|
-| [mapper/interface.mjs](mapper/interface.mjs) | Parse the supported grammar into one shared representation. Keep UTF-16 source positions and reject unsupported syntax. |
-| [mapper/generate.mjs](mapper/generate.mjs) and [rules.txt](mapper/rules.txt) | Produce virtual TypeScript declarations, source mappings and type-level checks for numeric literals. |
-| [mapper/index.mjs](mapper/index.mjs) | Serve JSON-RPC on stdio. Keep stdout reserved for framed responses. Emit syntax diagnostics as `rattle101` and proof failures as `rattle102`. |
-| [register.mjs](register.mjs) | Interpret the parsed tree in Bun and Node. Validate dynamic inputs and all intermediate operations. `.check` only validates inputs. |
-| [mapper/proof.mjs](mapper/proof.mjs) | Translate each function into an AnTT theorem over natural numbers. Check intermediate arithmetic safety and every postcondition. |
+| [mapper/interface.ts](mapper/interface.ts) | Parse the supported grammar into one shared representation. Keep UTF-16 source positions and reject unsupported syntax. |
+| [mapper/generate.ts](mapper/generate.ts) and [rules.ts](mapper/rules.ts) | Produce virtual TypeScript declarations, source mappings and type-level checks for numeric literals. |
+| [mapper/index.ts](mapper/index.ts) | Serve JSON-RPC on stdio. Keep stdout reserved for framed responses. Emit syntax diagnostics as `rattle101` and proof failures as `rattle102`. |
+| [mapper/runtime.ts](mapper/runtime.ts) | Interpret the parsed tree in Bun and Node. Validate dynamic inputs and all intermediate operations. `.check` only validates inputs. |
+| [register.ts](register.ts) | Node bootstrap for installed dependencies. Run `bun run build:node` to regenerate `register.mjs`. |
+| [mapper/spans.rt](mapper/spans.rt) and [bounds.rt](mapper/bounds.rt) | Keep the mapper's own framing, source positions and solver updates checked in both AnTT and native Rattle. |
+| [mapper/proof.ts](mapper/proof.ts) | Translate each function into an AnTT theorem over natural numbers. Check intermediate arithmetic safety and every postcondition. |
 | [scripts/prove.mjs](scripts/prove.mjs) | Rebuild proof files from disk, run AnTT with its cache disabled and record digests on success. |
 | [test.mjs](test.mjs) | Exercise the real compiler and runtime in temporary projects, including negative cases. |
-| [formal/](formal/README.md) | Prove decimal ordering and both directions of the bound and predicate rules. Run `bun run test:mapper` and keep the targeted mutation tests. |
+| [formal/](formal/README.md) | Prove decimal ordering and both directions of the bound and predicate rules. Run `bun run test:mapper` and `bun run test:self`. Review every model and its assumptions before changing source digests. |
 | [ky/](ky/README.md) | Run `bun run test:ky`. Preserve the original production inventory. Document assumptions and add a source mutation that breaks each new proof. |
 | [dogfood/](dogfood/README.md) | Replay legacy Node stress tests with `npm run test:fixtures` on disposable pinned projects. Keep production coverage distinct from generated probes. |
 
-The root package manifest serves consumers installing from GitHub. The local `file:mapper` development dependency lets this repository run the same mapper before installation elsewhere. Keep the manifests consistent.
+The root package manifest serves consumers installing from GitHub. The local `file:mapper` development dependency lets this repository run the same mapper before installation elsewhere. The development manifest runs TypeScript directly with Bun. The public manifest also supports Node via the generated compatibility entry. Run `RATTLE_PROVE=1 bun run check:mapper` to check the mapper with itself.
 
 ## Extension checklist
 
@@ -40,7 +42,7 @@ The root package manifest serves consumers installing from GitHub. The local `fi
 
 Only the recognized expression language is modeled. `requires` compares individual parameters or constants with `<`, `≤`, `>`, `≥` or `≡`. Separate AnTT operators from names with spaces. Multiple clauses are conjunctive. Function bodies may use parentheses. Each expression has a limit of 128 atoms or groups. Tail-position `if x < y { ... } else { ... }` also supports `>` with atomic operands. The limit is 32 conditions per function. Up to 16 implications may guard a postcondition. Prove each branch’s arithmetic without its postcondition guards. Loops, user-defined types, imports between Rattle modules and execution of native binaries by the JS loaders remain unsupported.
 
-For each function, AnTT checks a concrete witness against the same bounds and preconditions used by the universal theorem. That theorem proves every operation is in range and substitutes the result into each postcondition. A function with no `ensures` has only arithmetic safety obligations in the universal theorem. AnTT’s `omega` tactic may fail on nonlinear expressions. AnTT and its native natural-number extension, the parser, the source translation and the Node implementation are trusted. A changed JavaScript implementation needs its own tests.
+For each function, AnTT checks a concrete witness against the same bounds and preconditions used by the universal theorem. That theorem proves every operation is in range and substitutes the result into each postcondition. A function with no `ensures` has only arithmetic safety obligations in the universal theorem. AnTT’s `omega` tactic may fail on nonlinear expressions. AnTT and its native natural-number extension, the parser, the source translation and the Node implementation are trusted. Check both the model correspondence and the running TypeScript after edits.
 
 When changing an operator, keep dispatch independent of operand values. Update the independent specification in [formal/lowering.mjs](formal/lowering.mjs) and check both soundness and completeness. If the aliases change, compare the recursive rules with [formal/order.antt.in](formal/order.antt.in) before updating the reviewed digest. The model extracts the two tables and numeric cap on every run.
 

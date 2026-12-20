@@ -1,0 +1,141 @@
+-- After substituting u32 values for variables, tests carry their observed
+-- Boolean outcome. Comparisons and guarded clauses are checked below.
+-- A successful return excludes arithmetic exceptions. It need not evaluate
+-- both arms of a branch. The contract mode permits arbitrary natural results.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌*◌, ◌<◌, ◌≤◌
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} a b = Path A a b
+
+pub data Bit : Type 0 where
+  yes no : Bit
+pub data Mode : Type 0 where
+  body spec : Mode
+pub data Arith : Type 0 where
+  plus minus times : Arith
+pub data Term : Type 0 where
+  leaf : ℕ → Term
+  binary : Arith → Term → Term → Term
+  branch : Bit → Term → Term → Term
+
+abbrev exact : Arith → ℕ → ℕ → ℕ
+exact plus x y = x + y
+exact minus x y = x - y
+exact times x y = x * y
+
+abbrev meaning : Term → ℕ
+meaning (leaf k) = k
+meaning (binary op x y) = exact op (meaning x) (meaning y)
+meaning (branch yes x y) = meaning x
+meaning (branch no x y) = meaning y
+
+-- Independent obligations. For subtraction, the upper bound follows from
+-- the left input's upper bound, yet is also explicitly checked by the mapper.
+abbrev Legal : Mode → Arith → ℕ → ℕ → Type 0
+Legal body plus x y = x + y ≤ 4294967295
+Legal body minus x y = (y ≤ x) × (x - y ≤ 4294967295)
+Legal body times x y = x * y ≤ 4294967295
+Legal spec op x y = 0 ≤ 0
+
+abbrev Safe : Mode → Term → Type 0
+Safe m (leaf k) = k ≤ 4294967295
+Safe m (binary op x y) = Safe m x × Safe m y × Legal m op (meaning x) (meaning y)
+Safe m (branch yes x y) = Safe m x
+Safe m (branch no x y) = Safe m y
+
+-- OPERATION
+
+abbrev Permitted : Mode → Arith → ℕ → ℕ → Type 0
+Permitted m op a b = Floor m op a b × Ceiling m (compute op a b)
+
+-- Success relation for the source evaluator, with explicit intermediate
+-- results. Missing and malformed inputs are outside its domain.
+abbrev Returns : Mode → Term → ℕ → Type 0
+Returns m (leaf k) z = (k ≤ 4294967295) × (z ≡ k)
+Returns m (binary op x y) z =
+  (a : ℕ) × (b : ℕ) × Returns m x a × Returns m y b × Permitted m op a b × (z ≡ compute op a b)
+-- BRANCH
+
+abbrev equalOp : (op : Arith) (a b : ℕ) → compute op a b ≡ exact op a b
+equalOp plus a b = λ i. a + b
+equalOp minus a b = λ i. a - b
+equalOp times a b = λ i. a * b
+
+permit : (m : Mode) (op : Arith) (x y : ℕ) → Legal m op x y → Permitted m op x y
+permit body plus x y h = omega
+permit body minus x y (l,u) = omega
+permit body times x y h = omega
+permit spec plus x y h = omega
+permit spec minus x y h = omega
+permit spec times x y h = omega
+
+legal : (m : Mode) (op : Arith) (x y : ℕ) → Permitted m op x y → Legal m op x y
+legal body plus x y (l,u) = omega
+legal body minus x y (l,u) = omega
+legal body times x y (l,u) = omega
+legal spec op x y h = omega
+
+pub totalOnSafe : (m : Mode) (t : Term) → Safe m t → Returns m t (meaning t)
+totalOnSafe m (leaf k) h = (h, λ i. k)
+totalOnSafe m (binary op x y) (hx,hy,h) =
+  (meaning x, meaning y, totalOnSafe m x hx, totalOnSafe m y hy,
+   permit m op (meaning x) (meaning y) h, λ i. exact op (meaning x) (meaning y))
+totalOnSafe m (branch yes x y) h = totalOnSafe m x h
+totalOnSafe m (branch no x y) h = totalOnSafe m y h
+
+invert : (m : Mode) (op : Arith) (x y : Term) (a b z : ℕ) →
+  (Safe m x × (a ≡ meaning x)) → (Safe m y × (b ≡ meaning y)) →
+  Permitted m op a b → z ≡ compute op a b →
+  Safe m (binary op x y) × (z ≡ meaning (binary op x y))
+invert m op x y a b z (hx,px) (hy,py) h hz =
+  ((hx,hy,coe 0 1 (i. Legal m op (px i) (py i)) (legal m op a b h)),
+   coe 0 1 (i. z ≡ exact op (px i) (py i)) (coe 0 1 (i. z ≡ equalOp op a b i) hz))
+
+pub sound : (m : Mode) (t : Term) (z : ℕ) → Returns m t z → Safe m t × (z ≡ meaning t)
+sound m (leaf k) z h = h
+sound m (binary op x y) z (a,b,hx,hy,h,hz) =
+  invert m op x y a b z (sound m x a hx) (sound m y b hy) h hz
+sound m (branch yes x y) z h = sound m x z h
+sound m (branch no x y) z h = sound m y z h
+
+-- TESTS
+
+-- Inputs are already classified by JS integer and nonnegativity checks.
+-- A successful argument cannot exceed the u32 maximum and every such
+-- natural is accepted. Arity is the actual argument count vs parameter count.
+pub fits : (n : ℕ) → n $argop $argmax → n ≤ 4294967295
+fits n h = omega
+pub admits : (n : ℕ) → n ≤ 4294967295 → n $argop $argmax
+admits n h = omega
+pub arity : (n m : ℕ) → $arity → n ≡ m
+arity n m h = omega
+
+-- Any number of guards. JS .some short-circuits when a guard is false.
+-- All their operands are pure specification expressions.
+pub data Guards : Type 0 where
+  none : Guards
+  next : Bit → Guards → Guards
+
+abbrev implies : Guards → Bit → Bit
+implies none goal = goal
+implies (next no xs) goal = yes
+implies (next yes xs) goal = implies xs goal
+
+abbrev skip : Guards → Bit
+skip none = no
+skip (next yes xs) = $onTrue
+skip (next no xs) = $onFalse
+
+abbrev verdict : Bit → Bit → Bit
+verdict yes goal = yes
+verdict no yes = $positive
+verdict no no = $negative
+
+abbrev plain : (goal : Bit) → verdict no goal ≡ goal
+plain yes = λ i. yes
+plain no = λ i. no
+
+pub guardsCorrect : (xs : Guards) (goal : Bit) → verdict (skip xs) goal ≡ implies xs goal
+guardsCorrect none goal = plain goal
+guardsCorrect (next yes xs) goal = guardsCorrect xs goal
+guardsCorrect (next no xs) goal = λ i. yes

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {checkAnTT, prove} from "../mapper/proof.mjs";
+import {checkAnTT, prove} from "../mapper/proof.ts";
 
 // The lower bound on d must propagate against declaration order to reach a.
 const source = `
@@ -40,4 +40,4 @@ console.log("PASS AnTT rejects a strict-bound violation, a u32 overflow and a fa
 
 assert.throws(() => prove(source.replace("a ≤ 9", "a < 9")), /no valid u32 inputs/);
 assert.throws(() => prove(source.replace("7 < d", "a < d")), /no valid u32 inputs/);
-console.log("PASS impossible upper bound and positive cycle rejected before proof generation");
+console.log("PASS impossible upper bound and positive cycle certified by contradictions");

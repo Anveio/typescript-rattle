@@ -1,0 +1,96 @@
+-- Fix an arbitrary assignment. The leaves hold arbitrary propositions:
+-- S for arithmetic safety, U for unconditional claims, and a list of
+-- independently guarded postconditions. We do not assume they are true.
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌≤◌
+
+pub data Either (A B : Type 0) : Type 0 where
+  left : A → Either A B
+  right : B → Either A B
+
+liftChoice : (x y : ℕ) → Either (x < y) (y ≤ x) → Either (suc x < suc y) (suc y ≤ suc x)
+liftChoice x y (left h) = left (omega)
+liftChoice x y (right h) = right (omega)
+
+pub split : (x y : ℕ) → Either (x < y) (y ≤ x)
+split x zero = right (omega)
+split zero (suc y) = left (omega)
+split (suc x) (suc y) = liftChoice x y (split x y)
+
+pub data Op : Type 0 where
+  less : Op
+  more : Op
+
+abbrev TrueArm : Op → ℕ → ℕ → Type 0
+TrueArm less x y = x < y
+TrueArm more x y = y < x
+abbrev FalseArm : Op → ℕ → ℕ → Type 0
+FalseArm less x y = y ≤ x
+FalseArm more x y = x ≤ y
+
+abbrev decide : (o : Op) (x y : ℕ) → Either (TrueArm o x y) (FalseArm o x y)
+decide less x y = split x y
+decide more x y = split y x
+
+-- BRANCH
+
+truth : (o : Op) (x y : ℕ) → TrueArm o x y → Yes o x y
+truth less x y h = omega
+truth more x y h = omega
+falsity : (o : Op) (x y : ℕ) → FalseArm o x y → No o x y
+falsity less x y h = omega
+falsity more x y h = omega
+
+cover : (o : Op) (x y : ℕ) → Either (TrueArm o x y) (FalseArm o x y) → Either (Yes o x y) (No o x y)
+cover o x y (left h) = left (truth o x y h)
+cover o x y (right h) = right (falsity o x y h)
+
+pub exhaustive : (o : Op) (x y : ℕ) → Either (Yes o x y) (No o x y)
+exhaustive o x y = cover o x y (decide o x y)
+pub disjoint : (o : Op) (x y : ℕ) → Yes o x y → No o x y → 0 < 0
+disjoint less x y h k = omega
+disjoint more x y h k = omega
+
+-- G is the conjunction of one clause's guards under this assignment.
+pub data Clauses : Type 1 where
+  done : Clauses
+  guarded : Type 0 → Type 0 → Clauses → Clauses
+
+abbrev Goals : Clauses → Type 0
+Goals done = 0 ≤ 0
+Goals (guarded G Q cs) = (G → Q) × Goals cs
+
+abbrev Printed : Type 0 → Clauses → Type 0
+Printed H done = 0 ≤ 0
+Printed H (guarded G Q cs) = ((H × G) → Q) × Printed H cs
+
+clausesSound : (cs : Clauses) (H : Type 0) → Printed H cs → H → Goals cs
+clausesSound done H ok h = ok
+clausesSound (guarded G Q cs) H (q, rest) h = (λ g. q (h, g), clausesSound cs H rest h)
+
+pub data Tree : Type 1 where
+  leaf : Type 0 → Type 0 → Clauses → Tree
+  branch : Op → ℕ → ℕ → Tree → Tree → Tree
+
+-- H is the conjunction of the preconditions and all enclosing decisions.
+abbrev Emitted : Tree → Type 0 → Type 0
+-- EMIT
+
+abbrev choose : {A B : Type 0} → Either A B → Type 0 → Type 0 → Type 0
+choose (left a) U V = U
+choose (right b) U V = V
+
+abbrev Selected : Tree → Type 0
+Selected (leaf S U cs) = (S × U) × Goals cs
+Selected (branch o x y l r) = choose (decide o x y) (Selected l) (Selected r)
+
+pick : (o : Op) (x y : ℕ) (U V : Type 0) (d : Either (TrueArm o x y) (FalseArm o x y)) →
+  (Yes o x y → U) → (No o x y → V) → choose d U V
+pick o x y U V (left a) f g = f (truth o x y a)
+pick o x y U V (right b) f g = g (falsity o x y b)
+
+pub pathsSound : (t : Tree) (H : Type 0) → Emitted t H → H → Selected t
+pathsSound (leaf S U cs) H (always, rest) h = (always h, clausesSound cs H rest h)
+pathsSound (branch o x y l r) H (a, b) h =
+  pick o x y (Selected l) (Selected r) (decide o x y)
+    (λ yes. pathsSound l (H × Yes o x y) a (h, yes))
+    (λ no. pathsSound r (H × No o x y) b (h, no))

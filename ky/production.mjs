@@ -5,7 +5,7 @@ import {readFileSync, writeFileSync, copyFileSync} from "node:fs";
 import {join,resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
-import {prove} from "../mapper/proof.mjs";
+import {prove} from "../mapper/proof.ts";
 import {testTimeoutRuntime} from "./timeout-runtime.mjs";
 
 const headers=["Retry-After","RateLimit-Reset","X-RateLimit-Retry-After","X-RateLimit-Reset","X-Rate-Limit-Reset"];

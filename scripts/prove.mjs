@@ -1,13 +1,17 @@
-import {readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync} from "node:fs";
+import {existsSync,readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {join, basename} from "node:path";
-import {prove} from "../mapper/proof.mjs";
+import "../register.mjs";
+const {prove} = await import("../mapper/proof.ts");
 
 const hash = s => createHash("sha256").update(s).digest("hex");
 try {
   const files = process.argv.slice(2);
   if (!files.length) {
-    for (const path of readdirSync("src",{recursive:true})) if (path.endsWith(".rt")) files.push(join("src",path));
+    for (const dir of ["src","mapper"]) {
+      if (!existsSync(dir)) continue;
+      for (const path of readdirSync(dir,{recursive:true})) if (path.endsWith(".rt")) files.push(join(dir,path));
+    }
   }
   if (!files.length) throw Error("No .rt files found. Pass a file or put it under src/.");
   for (const file of files) {

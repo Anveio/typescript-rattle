@@ -9,7 +9,7 @@ import {testOptions} from "./options.mjs";
 import {testErrors} from "./errors.mjs";
 import {testProgress} from "./progress.mjs";
 import {testBudget} from "./budget.mjs";
-import {checkAnTT} from "../mapper/proof.mjs";
+import {checkAnTT} from "../mapper/proof.ts";
 import {production,run} from "./production.mjs";
 
 const here=import.meta.dirname;

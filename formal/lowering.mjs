@@ -2,7 +2,7 @@
 // emitted inequality represents a constraint right >= left + delta used when
 // finding witnesses. Verify both implications to detect over- and under-checking.
 import assert from "node:assert/strict";
-import {lowerBounds,proposition} from "../mapper/proof.mjs";
+import {lowerBounds,proposition} from "../mapper/proof.ts";
 
 export function lowering(bounds=lowerBounds,translate=proposition) {
   const specs={"<":"x < y","≤":"x ≤ y",">":"y < x","≥":"y ≤ x","≡":"x ≡ y"};

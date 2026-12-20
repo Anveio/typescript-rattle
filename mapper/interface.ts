@@ -1,5 +1,27 @@
 // A shared, deliberately small grammar for the mapper, runtime and proof generator.
 // JS string indices are UTF-16 offsets, as required by the mapper protocol.
+type Token = { text: string; start: number };
+export type Identifier = { name: string; start: number };
+export type Op = "<" | "≤" | ">" | "≥" | "≡";
+export type Atom =
+  | { type: "num"; value: number; start: number }
+  | ({ type: "var" } & Identifier);
+export type Expr = Atom | {
+  type: "binary"; op: "+" | "-" | "*"; left: Expr; right: Expr; start: number;
+};
+export type Comparison<T extends Expr = Expr> = { left: T; op: Op; right: T };
+type Printed<T extends Expr> = Comparison<T> & { text: string };
+export type Clause<T extends Expr = Expr> = Printed<T> & {
+  when: Printed<T>[]; start: number;
+};
+export type Body = Expr | {
+  type: "if"; condition: Comparison<Atom> & { op: "<" | ">" };
+  yes: Body; no: Body; start: number;
+};
+export type Fn = Identifier & {
+  params: Identifier[]; requires: Clause<Atom>[]; ensures: Clause[]; body: Body; total: boolean;
+};
+
 const reserved = new Set((
   "_ as break continue else ensures false fn if let loop mut pub requires return true use while " +
   "Self abstract async await become box const crate do dyn enum extern final for gen ghost impl " +
@@ -13,20 +35,19 @@ const reserved = new Set((
 ).split(" "));
 const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const decimal = /^[0-9](?:_?[0-9])*$/;
-const comparisons = new Set(["<", "≤", ">", "≥", "≡"]);
 
-function fail(start, message) {
+function fail(start: number, message: string): never {
   throw Object.assign(new SyntaxError(message), { start });
 }
 
-function scanner(source) {
+function scanner(source: string) {
   const code = /[A-Za-z_][A-Za-z_0-9]*|[0-9][0-9_]*|->|[^]/y;
   // AnTT treats a+b as one name, unlike the arithmetic in a Rattle body.
   const contract = /[(){}]|[^(){} \n\r\t]+/y;
   let pos = 0;
-  return function next(inClause) {
+  return function next(inClause: boolean): Token {
     while (pos < source.length) {
-      if (/[ \n\r\t]/.test(source[pos])) {
+      if (/[ \n\r\t]/.test(source.charAt(pos))) {
         pos++;
       } else if (!inClause && source.startsWith("//", pos)) {
         const end = source.indexOf("\n", pos);
@@ -44,7 +65,9 @@ function scanner(source) {
       } else {
         const pattern = inClause ? contract : code;
         const start = pattern.lastIndex = pos;
-        const text = pattern.exec(source)[0];
+        const match = pattern.exec(source);
+        if (!match || pattern.lastIndex <= pos) fail(start, "Expected a nonempty token");
+        const text = match[0];
         pos = pattern.lastIndex;
         return { text, start };
       }
@@ -53,26 +76,26 @@ function scanner(source) {
   };
 }
 
-function show(expr) {
+function show(expr: Expr): string {
   if (expr.type === "var") return expr.name;
   if (expr.type === "num") return String(expr.value);
   return "(" + show(expr.left) + " " + expr.op + " " + show(expr.right) + ")";
 }
 
-export function readModule(source) {
+export function readModule(source: string): Fn[] {
   const next = scanner(source);
   let inClause = false;
   let token = next(false);
 
-  function take(value) {
+  function take(value: string) {
     if (token.text !== value) return false;
     token = next(inClause);
     return true;
   }
-  function expect(value) {
+  function expect(value: string) {
     if (!take(value)) fail(token.start, 'Expected "' + value + '" in the supported Rattle subset');
   }
-  function declare(seen) {
+  function declare(seen: Set<string>): Identifier {
     const { text: name, start } = token;
     if (!identifier.test(name) || reserved.has(name)) fail(start, "Expected a non-reserved identifier");
     if (seen.has(name)) fail(start, "Duplicate declaration of " + name);
@@ -81,10 +104,10 @@ export function readModule(source) {
     return { name, start };
   }
 
-  function expression(names, kind) {
+  function expression(names: Set<string>, kind: "requires" | "ensures" | "body"): Expr {
     let nodes = 0;
 
-    function atom() {
+    function atom(): Expr {
       const { text, start } = token;
       if (++nodes > 128) fail(start, "Expression exceeds the mapper's 128-atom limit");
       if (take("(")) {
@@ -107,37 +130,43 @@ export function readModule(source) {
         (inClause ? ". Separate contract operators with spaces" : ""));
     }
 
-    function chain(parseOperand, operators) {
+    function chain(parseOperand: () => Expr, level: "sum" | "product"): Expr {
       let left = parseOperand();
-      while (operators.includes(token.text)) {
+      for (;;) {
         const { text: op, start } = token;
+        if (op !== "*" && op !== "+" && op !== "-") return left;
+        if ((level === "product") !== (op === "*")) return left;
         token = next(inClause);
         left = { type: "binary", op, left, right: parseOperand(), start };
       }
-      return left;
     }
-    function product() { return chain(atom, ["*"]); }
-    function sum() { return chain(product, ["+", "-"]); }
-    const expr = sum();
-    if (kind === "requires" && expr.type === "binary")
+    function product() { return chain(atom, "product"); }
+    function sum() { return chain(product, "sum"); }
+    return sum();
+  }
+
+  function operand(names: Set<string>): Atom {
+    const expr = expression(names, "requires");
+    if (expr.type === "binary")
       fail(expr.start, "Preconditions only support comparisons of parameters and u32 literals");
     return expr;
   }
 
-  function clause(names) {
-    const { text: kind, start } = token;
+  function clause<T extends Expr>(kind: "requires" | "ensures", parse: () => T): Clause<T> {
+    const { start } = token;
     expect(kind);
     inClause = true;
     expect("{");
-    function comparison() {
-      const left = expression(names, kind);
+    function comparison(): Printed<T> {
+      const left = parse();
       const op = token.text;
-      if (!comparisons.has(op)) fail(token.start, "Expected <, ≤, >, ≥ or ≡ in a contract");
+      if (op !== "<" && op !== "≤" && op !== ">" && op !== "≥" && op !== "≡")
+        fail(token.start, "Expected <, ≤, >, ≥ or ≡ in a contract");
       expect(op);
-      const right = expression(names, kind);
+      const right = parse();
       return {left,op,right,text:show(left)+" "+op+" "+show(right)};
     }
-    const when = [];
+    const when: Printed<T>[] = [];
     let goal = comparison();
     while (kind === "ensures" && take("→")) {
       if (when.length === 16) fail(start,"Too many implications");
@@ -151,16 +180,17 @@ export function readModule(source) {
 
   // Only a tail-position conditional, with an atomic test on each side.
   // Conditions themselves cannot perform unchecked arithmetic.
-  function block(names, budget) {
+  function block(names: Set<string>, budget: { remaining: number }): Body {
     expect("{");
-    let result;
+    let result: Body;
     const start = token.start;
     if (take("if")) {
       if (--budget.remaining < 0) fail(start,"Too many branches");
-      const left = expression(names,"requires");
+      const left = operand(names);
       const op = token.text;
-      if (!take("<") && !take(">")) fail(token.start,"Expected < or > in an if condition");
-      const right = expression(names,"requires");
+      if (op !== "<" && op !== ">") fail(token.start,"Expected < or > in an if condition");
+      expect(op);
+      const right = operand(names);
       const yes = block(names,budget);
       expect("else");
       const no = block(names,budget);
@@ -172,16 +202,16 @@ export function readModule(source) {
     return result;
   }
 
-  const functions = [];
-  const exports = new Set();
+  const functions: Fn[] = [];
+  const exports = new Set<string>();
   while (token.text) {
     const total = take("#");
     if (total) { expect("["); expect("total"); expect("]"); }
     expect("pub");
     expect("fn");
     const fn = declare(exports);
-    const names = new Set();
-    const params = [];
+    const names = new Set<string>();
+    const params: Identifier[] = [];
     expect("(");
     do {
       params.push(declare(names));
@@ -191,10 +221,10 @@ export function readModule(source) {
     expect(")");
     expect("->");
     expect("u32");
-    const requires = [], ensures = [];
+    const requires: Clause<Atom>[] = [], ensures: Clause[] = [];
     while (token.text === "requires" || token.text === "ensures") {
-      const clauses = token.text === "requires" ? requires : ensures;
-      clauses.push(clause(names));
+      if (token.text === "requires") requires.push(clause("requires", () => operand(names)));
+      else ensures.push(clause("ensures", () => expression(names,"ensures")));
     }
     const body = block(names,{remaining:32});
     functions.push({ ...fn, params, requires, ensures, body, total });

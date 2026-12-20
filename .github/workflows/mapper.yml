@@ -11,6 +11,8 @@ on:
       - 'ky/**'
       - 'bun*'
       - 'register.mjs'
+      - 'register.ts'
+      - 'tsconfig*.json'
       - 'scripts/**'
       - 'package*.json'
       - 'test.mjs'
@@ -35,6 +37,8 @@ jobs:
       - run: bun --version && bun install --ignore-scripts --frozen-lockfile
       - run: bun run check && bun run demo && bun test bun.test.mjs && bun run test
       - run: bun run setup:antt
+      - name: Check the mapper with its own compiler integration, proofs and failing edits
+        run: RATTLE_PROVE=1 bun run check:mapper && bun run test:self
       - run: bun run test:mapper && bun run test:proof && bun run verify
       - name: Check actual Ky production code on Bun
         run: bun run test:ky

@@ -12,7 +12,7 @@ export function model(rules) {
     .replace(/Order<Decimal<N>, Decimal<\d+>>/,"#cutoff");
   assert.equal(createHash("sha256").update(skeleton).digest("hex"),
     "4c46acf6b7b7018eb1b45a01bade9cc2a6ec6acc61021fb69d044c4a207c775f",
-    "Unreviewed change in mapper/rules.txt. Check the correspondence with order.antt.in.");
+    "Unreviewed change in mapper/rules.ts. Check the correspondence with order.antt.in.");
   const lower=JSON.parse(rules.match(/^type Lower = (.*)$/m)[1]);
   assert.ok(Array.isArray(lower) && lower.every(row=>typeof row==="string" && /^\d*$/.test(row)));
   assert.equal(lower.length,10);

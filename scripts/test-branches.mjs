@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {bind} from "../register.mjs";
-import {readModule} from "../mapper/interface.mjs";
-import {prove} from "../mapper/proof.mjs";
+import {readModule} from "../mapper/interface.ts";
+import {prove} from "../mapper/proof.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const distance=read("native/distance.rt");
 const {proof}=prove(distance);

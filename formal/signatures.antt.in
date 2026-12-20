@@ -1,0 +1,57 @@
+-- A Union is a nonempty finite tree of numeric literals. An arbitrary
+-- route selects one possible value, and every leaf has such a route.
+-- Duplicate leaves, depth and branching order are unrestricted.
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+infix 4 ◌≡◌
+abbrev ◌≡◌ : ℕ → ℕ → Type 0
+x ≡ y = Path ℕ x y
+
+pub data Union : Type 0 where
+  one : ℕ → Union
+  join : Union → Union → Union
+pub data Route : Type 0 where
+  stop : Route
+  left : Route → Route
+  right : Route → Route
+
+abbrev pick : Union → Route → ℕ
+pick (one x) p = x
+pick (join a b) stop = pick a stop
+pick (join a b) (left p) = pick a p
+pick (join a b) (right p) = pick b p
+
+-- All models a non-distributive subtype check on the resulting union
+-- of cases, e.g. [PairOrders<A,B>] extends [AllowedOrders[Op]].
+abbrev All : (ℕ → Type 0) → Union → Type 0
+All f (one n) = f n
+All f (join a b) = (All f a) × (All f b)
+
+pub sound : (f : ℕ → Type 0) (xs : Union) → All f xs → (p : Route) → f (pick xs p)
+sound f (one n) h p = h
+sound f (join a b) (h,k) stop = sound f a h stop
+sound f (join a b) (h,k) (left p) = sound f a h p
+sound f (join a b) (h,k) (right p) = sound f b k p
+pub complete : (f : ℕ → Type 0) (xs : Union) → ((p : Route) → f (pick xs p)) → All f xs
+complete f (one n) h = h stop
+complete f (join a b) h = (complete f a (λ p. h (left p)), complete f b (λ p. h (right p)))
+
+-- Two nested distributive conditionals enumerate independent choices.
+abbrev Pairs : (ℕ → ℕ → Type 0) → Union → Union → Type 0
+Pairs f xs ys = All (λ x. All (f x) ys) xs
+pub pairSound : (f : ℕ → ℕ → Type 0) (xs ys : Union) → Pairs f xs ys →
+  (p q : Route) → f (pick xs p) (pick ys q)
+pairSound f xs ys h p q = sound (f (pick xs p)) ys (sound (λ x. All (f x) ys) xs h p) q
+pub pairComplete : (f : ℕ → ℕ → Type 0) (xs ys : Union) →
+  ((p q : Route) → f (pick xs p) (pick ys q)) → Pairs f xs ys
+pairComplete f xs ys h = complete (λ x. All (f x) ys) xs (λ p. complete (f (pick xs p)) ys (h p))
+
+-- Repeated parameters share a single choice. When a comparison's truth
+-- is constant along the diagonal, a single fixed check suffices.
+pub foldSound : (f : ℕ → Type 0) (fixed : Type 0) → ((x : ℕ) → fixed → f x) →
+  (xs : Union) → fixed → (p : Route) → f (pick xs p)
+foldSound f fixed h xs k p = h (pick xs p) k
+pub foldComplete : (f : ℕ → Type 0) (fixed : Type 0) → ((x : ℕ) → f x → fixed) →
+  (xs : Union) → ((p : Route) → f (pick xs p)) → fixed
+foldComplete f fixed h xs k = h (pick xs stop) (k stop)
+
+-- REQUIREMENTS

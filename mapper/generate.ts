@@ -1,26 +1,36 @@
-import { readFileSync } from "node:fs";
-import { readModule } from "./interface.mjs";
+import {readFileSync} from "node:fs";
+import "./runtime.ts";
+import {readModule, type Atom, type Identifier} from "./interface.ts";
 
-const rules = readFileSync(new URL("rules.txt", import.meta.url), "utf8");
+const {clamp_offset, remaining} = await import("./spans.rt");
+const rules = readFileSync(new URL("rules.ts", import.meta.url), "utf8");
+type Mapping = [number,number,number,number,number,number];
+type Diagnostic = {start:number; length:number; code:101 | 102; messageText:string};
+export type Mapped = {extension:".ts"; text:string; diagnostics?:Diagnostic[]; mappings?:Mapping[]};
+
+export function diagnostic(source: string, error: unknown, code: 101 | 102): Diagnostic {
+  const raw = error && typeof error === "object" && "start" in error ? error.start : 0;
+  const valid = typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw <= 4294967295;
+  const start = clamp_offset(valid ? raw : 0,source.length);
+  const requested = source.slice(start).match(/^\w+|^./u)?.[0].length ?? 0;
+  const length = clamp_offset(requested,remaining(source.length,start));
+  return {start,length,code,messageText:error instanceof Error ? error.message : String(error)};
+}
+
 // Identifier spans support hover, signature help, definition and references.
 const identifierFeatures = 1 | 2 | 8 | 64;
 
-export function transform(source) {
+export function transform(source: string): Mapped {
   let functions;
   try {
     functions = readModule(source);
   } catch (error) {
-    const start = Math.min(source.length, Math.max(0, error.start ?? 0));
-    const length = source.slice(start).match(/^\w+|^./u)?.[0].length ?? 0;
-    return {
-      extension: ".ts", text: "export {};",
-      diagnostics: [{ start, length, code: 101, messageText: error.message }]
-    };
+    return {extension:".ts", text:"export {};", diagnostics:[diagnostic(source,error,101)]};
   }
 
-  const mappings = [];
+  const mappings: Mapping[] = [];
   let text = rules + "\n";
-  function identifier({ name, start }) {
+  function identifier({ name, start }: Identifier) {
     mappings.push([text.length, name.length, start, name.length, 0, identifierFeatures]);
     text += name;
   }
@@ -28,9 +38,10 @@ export function transform(source) {
   for (const fn of functions) {
     const types = fn.params.map((_, i) => "T" + i);
     const argumentsByName = new Map(fn.params.map((p, i) => [p.name, types[i]]));
-    function operand(value) {
+    function operand(value: Atom): string {
       if (value.type === "num") return String(value.value);
-      if (value.type === "var" && argumentsByName.has(value.name)) return argumentsByName.get(value.name);
+      const variable = argumentsByName.get(value.name);
+      if (variable !== undefined) return variable;
       throw new Error("Unsupported precondition operand");
     }
 

@@ -3,9 +3,9 @@ import {mkdtempSync, readFileSync, writeFileSync, rmSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {join} from "node:path";
-import {readModule} from "./mapper/interface.mjs";
-import {transform} from "./mapper/generate.mjs";
-import {prove} from "./mapper/proof.mjs";
+import {readModule} from "./mapper/interface.ts";
+import {transform} from "./mapper/generate.ts";
+import {prove} from "./mapper/proof.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const tsc = [join(root,"node_modules/typescript/bin/tsc"),"--noEmit","--runExternalCode","--pretty","false"];

@@ -9,7 +9,7 @@ import {fileURLToPath} from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const tsc = join(root, "node_modules/typescript/bin/tsc");
-const rules = readFileSync(join(root, "mapper/rules.txt"), "utf8");
+const rules = readFileSync(join(root, "mapper/rules.ts"), "utf8");
 const helpers = `
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2)

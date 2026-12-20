@@ -4,8 +4,14 @@
   "private": true,
   "typescript": {
     "contentMapper": {
-      "exec": ["node", "index.mjs"],
-      "extensions": [".rt"]
+      "exec": [
+        "bun",
+        "index.ts"
+      ],
+      "extensions": [
+        ".rt"
+      ]
     }
-  }
+  },
+  "type": "module"
 }

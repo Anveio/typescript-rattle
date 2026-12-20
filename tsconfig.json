@@ -4,8 +4,18 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
-    "noEmit": true
+    "noEmit": true,
+    "types": []
   },
-  "contentMappers": [{ "package": "local-rt-mapper", "extensions": [".rt"] }],
-  "include": ["src/*"]
+  "contentMappers": [
+    {
+      "package": "local-rt-mapper",
+      "extensions": [
+        ".rt"
+      ]
+    }
+  ],
+  "include": [
+    "src/*"
+  ]
 }

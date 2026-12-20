@@ -7,7 +7,7 @@ import {join,resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {inventory,pin} from "../../ky/inventory.mjs";
 import {run} from "../../ky/production.mjs";
-import {checkAnTT} from "../../mapper/proof.mjs";
+import {checkAnTT} from "../../mapper/proof.ts";
 
 const dir=mkdtempSync(join(tmpdir(),"ky-progress-"));
 const original=join(dir,"original"), candidate=join(dir,"candidate");

@@ -1,0 +1,79 @@
+-- The extractor fills the transitions from mapper/interface.ts. A cursor
+-- p counts UTF-16 code units. n bounds every position. Arithmetic in JS
+-- is exact for these operations because a JS string fits in a safe integer.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌*◌, ◌<◌, ◌≤◌
+infix 4 ◌≡◌
+abbrev ◌≡◌ : ℕ → ℕ → Type 0
+x ≡ y = Path ℕ x y
+
+-- Every successful scanner step advances and preserves the string bound.
+-- The remaining suffix therefore strictly decreases on every loop edge.
+abbrev Progress : ℕ → ℕ → ℕ → Type 0
+Progress p q n = (p < q) × (q ≤ n) × ((n - q) < (n - p))
+
+pub space : (p n : ℕ) → p < n → Progress p (p + $white) n
+space p n h = omega
+pub lineEnd : (p x n : ℕ) → p + 2 ≤ x → x < n → Progress p (x + $newline) n × (x + $newline ≡ x + 1)
+lineEnd p x n before after = omega
+pub lineEOF : (p n : ℕ) → p + 2 ≤ n → Progress p n n
+lineEOF p n h = omega
+-- A sticky match has endpoint e and covers exactly [p,e).
+pub matched : (p e n : ℕ) → $guard → e ≤ n → Progress p e n
+matched p e n nonempty inside = omega
+
+-- Depth is bounded by consumed opener widths. A reader cannot see an
+-- unbounded nesting count while staying inside the source.
+abbrev Valid : ℕ → ℕ → Type 0
+Valid d p = 2 * d ≤ p
+pub beginComment : (p n : ℕ) → p + 2 ≤ n →
+  Progress p (p + $begin) n × Valid $initial (p + $begin) × ($initial ≡ 1) × ($begin ≡ 2)
+beginComment p n h = omega
+pub moreComment : (p n d : ℕ) → p < n → Valid d p →
+  Progress p (p + $inside) n × Valid d (p + $inside)
+moreComment p n d a b = omega
+pub openComment : (p n d : ℕ) → p + 2 ≤ n → Valid d p → 0 < d →
+  Progress p (p + $open) n × Valid ($deeper) (p + $open) × ($deeper ≡ d + 1) × ($open ≡ 2)
+openComment p n d a b c = omega
+pub closeComment : (p n d : ℕ) → p + 2 ≤ n → Valid d p → 0 < d →
+  Progress p (p + $close) n × Valid ($shallower) (p + $close) × (($shallower) + 1 ≡ d) × ($close ≡ 2)
+closeComment p n d a b c = omega
+
+-- Exact limits, both soundness and completeness of the accepted ranges.
+pub literalFits : (x : ℕ) → x ≤ $maximum → x ≤ 4294967295
+literalFits x h = omega
+pub literalAll : (x : ℕ) → x ≤ 4294967295 → x ≤ $maximum
+literalAll x h = omega
+pub atomFits : (x : ℕ) → x + 1 ≤ $atoms → x < 128
+atomFits x h = omega
+pub atomAll : (x : ℕ) → x < 128 → x + 1 ≤ $atoms
+atomAll x h = omega
+pub guardFits : (x : ℕ) → x < $implications → x + 1 ≤ 16
+guardFits x h = omega
+pub guardAll : (x : ℕ) → x < 16 → x < $implications
+guardAll x h = omega
+
+-- Both branches spend one shared budget, including unreachable branches.
+-- Every successful block yields a finite binary tree of this shape.
+pub data Tree : Type 0 where
+  leaf : Tree
+  fork : Tree → Tree → Tree
+
+abbrev spent : Tree → ℕ
+spent leaf = 0
+spent (fork l r) = 1 + spent l + spent r
+abbrev paths : Tree → ℕ
+paths leaf = 1
+paths (fork l r) = paths l + paths r
+
+pub forkBudget : (before after left right : ℕ) →
+  0 < before → left + right + after ≡ before - 1 → (1 + left + right) + after ≡ before
+forkBudget before after left right h k = omega
+pub countPaths : (t : Tree) → paths t ≡ spent t + 1
+countPaths leaf = omega
+countPaths (fork l r) = omega (countPaths l, countPaths r)
+pub limitPaths : (t : Tree) → spent t ≤ $branches → paths t ≤ 33
+limitPaths t h = omega (countPaths t)
+pub branchLimit : $branches ≡ 32
+branchLimit = omega
+
+-- OPERATOR TABLE

@@ -3,7 +3,11 @@ import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {readModule} from "./interface.mjs";
+import {readModule, type Atom, type Body, type Comparison, type Expr, type Fn, type Op} from "./interface.ts";
+import "./runtime.ts";
+
+// Register the actual mapper runtime before resolving our own Rattle module.
+const {relax_bound} = await import("./bounds.rt");
 
 const prelude = `from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌*◌, ◌<◌, ◌≤◌
 infix 4 ◌≡◌
@@ -13,16 +17,26 @@ a ≡ b = Path ℕ a b
 const project = '{"name":"mapper","native-extensions":["nat"]}\n';
 const maximum = 4294967295;
 
-function fail(start, message) { throw Object.assign(new Error(message), {start}); }
+function fail(start: number, message: string): never {
+  throw Object.assign(new Error(message), {start});
+}
+
+function lookup<T>(table: ReadonlyMap<string,T>, name: string, start: number): T {
+  const value = table.get(name);
+  if (value === undefined) fail(start, "Unknown proof variable " + name);
+  return value;
+}
+
+type Edge<T> = (from: T, to: T, gap: 0 | 1) => void;
 
 // Keep the production operator dispatch independent of the operand values.
 // The formal checks instantiate these exact two functions with symbolic x,y.
-export function lowerBounds(a,b,op,bound) {
-  if (["<","≤","≡"].includes(op)) bound(a,b,Number(op === "<"));
-  if ([">","≥","≡"].includes(op)) bound(b,a,Number(op === ">"));
+export function lowerBounds<T>(a: T, b: T, op: Op, bound: Edge<T>): void {
+  if (["<","≤","≡"].includes(op)) bound(a,b,op === "<" ? 1 : 0);
+  if ([">","≥","≡"].includes(op)) bound(b,a,op === ">" ? 1 : 0);
 }
 
-export function proposition(a,b,op) {
+export function proposition(a: string, b: string, op: Op): string {
   if (op === ">") return b + " < " + a;
   if (op === "≥") return b + " ≤ " + a;
   return a + " " + op + " " + b;
@@ -31,34 +45,37 @@ export function proposition(a,b,op) {
 // A system of comparisons between variables and constants is a set of lower
 // bounds. Relax them from zero and reject contradictory preconditions before
 // attempting a universally quantified implication.
-function checkDomain(fn) {
-  const minimum = new Map(fn.params.map(p => [p.name, 0]));
-  const value = x => x.type === "num" ? x.value : minimum.get(x.name);
-  const empty = () => fail(fn.start, fn.name + " has no valid u32 inputs");
+function checkDomain(fn: Fn, empty: () => never): number[] {
+  const minimum = new Map<string, number>(fn.params.map(p => [p.name, 0]));
+  const value = (x: Atom) => x.type === "num" ? x.value : lookup(minimum,x.name,x.start);
   for (let round = 0; round <= fn.params.length; round++) {
     let changed = false;
-    function bound(a, b, delta) {
-      const n = value(a) + delta;
-      if (n <= value(b)) return;
-      if (b.type === "num" || n > maximum) empty();
-      minimum.set(b.name, n);
+    function bound(a: Atom, b: Atom, gap: 0 | 1): void {
+      const lower = value(a);
+      const current = value(b);
+      const next = relax_bound(lower, current, gap);
+      // A strict edge out of u32::MAX has no solution. Test this before
+      // equality: the overflow signal and the current minimum can both be 0.
+      if (next < lower) return empty();
+      if (next === current) return;
+      if (b.type === "num") return empty();
+      minimum.set(b.name, next);
       changed = true;
     }
     for (const {left,right,op} of fn.requires) lowerBounds(left,right,op,bound);
-    if (!changed) return fn.params.map(p => minimum.get(p.name));
+    if (!changed) return fn.params.map(p => lookup(minimum,p.name,p.start));
   }
-  empty();
+  return empty();
 }
 
 // Use generated binders, never source text, in the emitted proof.
-function theorem(fn, index) {
-  const assignment = checkDomain(fn);
-  const names = fn.params.map((_,i) => "x" + i);
-  const vars = new Map(fn.params.map((p,i) => [p.name, names[i]]));
-  const goals = [];
-  function expr(e, body = false) {
+function theorem(fn: Fn, index: number): string {
+  const vars = new Map(fn.params.map((p,i) => [p.name, "x" + i]));
+  const names = [...vars.values()];
+  const goals: string[] = [];
+  function expr(e: Expr, body = false): string {
     if (e.type === "num") return String(e.value);
-    if (e.type === "var") return vars.get(e.name);
+    if (e.type === "var") return lookup(vars,e.name,e.start);
     const a = expr(e.left,body), b = expr(e.right,body);
     const term = "(" + a + " " + e.op + " " + b + ")";
     // Rattle code must stay in range at every operation. Pure contract
@@ -69,19 +86,28 @@ function theorem(fn, index) {
     }
     return term;
   }
-  function comparison(c) {
+  function comparison(c: Comparison): string {
     return proposition(expr(c.left),expr(c.right),c.op);
   }
   const hypotheses = [...names.map(n => n + " ≤ " + maximum), ...fn.requires.map(comparison)];
-  const pieces = [];
-  function obligation(assumptions,claims) {
-    const name = "obligation" + index + (pieces.length ? "part"+pieces.length : "");
-    const conclusion = claims.map(g=>"("+g+")").join(" × ");
-    pieces.push("\npub " + name + " : (" + names.join(" ") + " : ℕ) → " +
+  function goal(name: string, assumptions: readonly string[], conclusion: string): string {
+    return "\npub " + name + " : (" + names.join(" ") + " : ℕ) → " +
       assumptions.join(" → ") + " → " + conclusion + "\n" +
-      [name,...names,...assumptions.map((_,i) => "h"+i)].join(" ") + " = omega\n");
+      [name,...names,...assumptions.map((_,i) => "h"+i)].join(" ") + " = omega\n";
   }
-  function visit(node,path) {
+  // The search is untrusted in both directions. Never report an empty
+  // domain just because the solver ran out of rounds or hit an overflow.
+  const assignment = checkDomain(fn, () => {
+    const proof = prelude + goal("impossible0", hypotheses, "0 < 0");
+    checkAnTT(proof,[fn]);
+    throw Object.assign(new Error(fn.name + " has no valid u32 inputs"), {start:fn.start, proof, project});
+  });
+  const pieces: string[] = [];
+  function obligation(assumptions: readonly string[], claims: readonly string[]): void {
+    const name = "obligation" + index + (pieces.length ? "part"+pieces.length : "");
+    pieces.push(goal(name, assumptions, claims.map(g=>"("+g+")").join(" × ")));
+  }
+  function visit(node: Body, path: readonly string[]): void {
     if (node.type === "if") {
       const c = node.condition;
       visit(node.yes,[...path,comparison(c)]);
@@ -111,7 +137,7 @@ function theorem(fn, index) {
     pieces.join("");
 }
 
-export function prove(source) {
+export function prove(source: string) {
   const functions = readModule(source);
   const proof = prelude + functions.map(theorem).join("");
   checkAnTT(proof,functions);
@@ -119,7 +145,7 @@ export function prove(source) {
 }
 
 // Check a standalone, trusted proof module. Only prove() links it to source.
-export function checkAnTT(proof,functions = []) {
+export function checkAnTT(proof: string, functions: readonly Fn[] = []): void {
   const dir = mkdtempSync(join(tmpdir(),"ts-rattle-"));
   try {
     mkdirSync(join(dir,"src"));
@@ -128,13 +154,16 @@ export function checkAnTT(proof,functions = []) {
     const bin = process.env.ANTT ? resolve(process.env.ANTT) :
       fileURLToPath(new URL("../.tools/rattle/antt/target/debug/antt",import.meta.url));
     const r = spawnSync(bin,["check","--no-cache","src"],{cwd:dir,encoding:"utf8",timeout:30000});
-    if (r.error?.code === "ENOENT") fail(0,"AnTT missing. Run npm run setup:antt or set ANTT to its executable.");
+    if (r.error && "code" in r.error && r.error.code === "ENOENT") fail(0,"AnTT missing. Run bun run setup:antt or set ANTT to its executable.");
     if (r.error) throw r.error;
     const log = r.stdout + r.stderr;
-    if (r.status !== 0 || !/, 0 rejected, 0 with holes\s*$/m.test(log) || !/: 1 library checked together:/.test(log)) {
-      const failure = log.match(/in .(obligation|witness)(\d+)/);
+    const checked = log.match(/^src\/Lib\.antt: ([1-9][0-9]*) declaration\(s\) admitted, 0 rejected, 0 with holes\s*$/m);
+    const summary = log.match(/^antt-project\.json: 1 library checked together: 1 module\(s\), ([1-9][0-9]*) declaration\(s\) admitted, 0 not,/m);
+    if (r.status !== 0 || !checked || !summary || checked[1] !== summary[1]) {
+      const failure = log.match(/in .(obligation|witness|impossible)(\d+)/);
       const fn = functions[Number(failure?.[2] ?? 0)] ?? functions[0];
-      const goal = failure?.[1] === "witness" ? "a valid input witness" : "arithmetic safety and postconditions";
+      const goal = failure?.[1] === "impossible" ? "an empty input domain" :
+        failure?.[1] === "witness" ? "a valid input witness" : "arithmetic safety and postconditions";
       const detail = log.split("\n").find(line => /Refused|Mismatch|Error|error:/.test(line));
       fail(fn?.start ?? 0,"AnTT could not prove " + goal + " for " + (fn?.name ?? "this module") +
         ". " + (detail ?? log).slice(0,360));
