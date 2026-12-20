@@ -11,6 +11,7 @@ import * as ts from "typescript/ast";
 import {readModule} from "../../mapper/interface.ts";
 import {prove} from "../../mapper/proof.ts";
 import {type Bundle} from "./lower.ts";
+import {bridge,testBridge} from "./bridge.ts";
 import {native,testNative} from "./native.ts";
 import {pairs,testPairs} from "./pairs.ts";
 import {predicates,testPredicates} from "./predicates.ts";
@@ -163,14 +164,16 @@ async function run(){
   add("projections","",projections,fullExpressions);
   add("strings","",await strings(sources),fullExpressions);
   add("pairs","",await pairs(sources),fullExpressions);
-  add("predicates","",await predicates(sources),fullExpressions);
+  const decisions=await predicates(sources);
+  add("predicates","",decisions,fullExpressions);
   add("forward","",await forward(sources),fullExpressions);
   add("operators","",await operators(sources),fullExpressions);
   add("rpc","",await rpc(sources),fullExpressions);
   add("state","",await state(sources),fullExpressions);
   add("emit","",await emit(sources),fullExpressions);
   add("atoms","",await atoms(sources),fullExpressions);
-  add("evaluate","",await evaluate(sources),fullExpressions);
+  const evaluator=await evaluate(sources);
+  add("evaluate","",evaluator,fullExpressions);
   add("grammar","",await grammar(sources),fullExpressions);
   add("hooks","",await hooks(sources),fullExpressions);
   add("certify",p,await certify(sources),fullExpressions);
@@ -178,6 +181,12 @@ async function run(){
   assert.deepEqual([...fullExpressions.keys()].sort(),typeScriptKeys.sort(),"Every TypeScript body requires a translation");
   check(stream(sources[d]!).proof,"stream");
   check((await startup(sources)).proof,"startup");
+  const linked=bridge(sources,evaluator.proof,decisions.proof);
+  check(linked,"bridge");
+  for(const name of ["PayloadStart","Remaining","ClampOffset","RelaxBound"]){
+    for(const family of ["preMatches","postMatches","run"]) assert.ok(linked.includes("\npub "+family+name+" : "));
+  }
+  await testBridge(sources,evaluator.proof,decisions.proof,negative("bridge"));
   await testStartup(sources,negative("startup"));
   testStream(sources[d]!,negative("stream"));
   await testNative(sources,negative("projections"));
@@ -204,7 +213,7 @@ async function run(){
   for(const control of controls) control();
   assert.equal(rejected,probes,"Only an actual theorem rejection may pass a negative control");
   assert.deepEqual(Object.keys(failures).sort(),Object.keys(modules).filter(name=>name!=="spans"&&name!=="bounds").sort());
-  assert.ok(rejected>=257,"Too few theorem-level rejections: "+rejected);
+  assert.ok(rejected>=264,"Too few theorem-level rejections: "+rejected);
   const coverage=[...rows].map(([key,row])=>({...row,...evidence.get(key)!,
     scope:row.file.endsWith(".rt")?"Rattle contract":"conditional property",
     expression:fullExpressions.get(key)}));
@@ -214,6 +223,7 @@ async function run(){
     wholeProgramVerified:false,
     directRattle:coverage.filter(row=>row.file.endsWith(".rt")).length,
     conditionalTypeScript:fullExpressions.size,
+    bridge:"All four parsed helpers return in range and meet their contracts in the extracted TypeScript evaluator. Conditions and contracts use the runtime comparison table. Assumes the parsed trees, environment construction and exact integer primitives.",
     moduleStartup:"Imports, binding and hook order under standard module resolution and successful host calls.",
     stream:"One ordered UTF-8 framed reply per accepted request with original ID, given correct decoder events, serialization and writes."
   };

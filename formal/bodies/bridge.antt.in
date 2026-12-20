@@ -1,0 +1,60 @@
+
+-- Require a normal result, not just a postcondition if execution succeeds.
+abbrev Post : Type 1
+Post = ℕ → Type 0
+abbrev Delivers : Exit → Post → Type 0
+Delivers (number v) p = p v
+Delivers (missing k) p = 0 < 0
+Delivers overflow p = 0 < 0
+Delivers underflow p = 0 < 0
+abbrev decision : Bit → Choice
+decision yes = takeYes
+decision no = takeNo
+
+capProof : (d : Bit) (v : ℕ) (p : Post) → Size d v →
+  v ≤ 4294967295 → p v → Delivers (limit d v) p
+capProof yes v p h ok post = post
+capProof no v p h ok post = omega
+
+safeValue : (v : ℕ) (p : Post) → v ≤ 4294967295 → p v → Delivers (bounded checked v) p
+safeValue v p = capProof (lt v 4294967296) v p (sizeCorrect v)
+
+difference : (d : Bit) (x y : ℕ) (p : Post) → Order d x y →
+  y ≤ x → x - y ≤ 4294967295 → p (x - y) → Delivers (minusExit d (bounded checked (x - y))) p
+difference yes x y p h ok room post = omega
+difference no x y p h ok room post = safeValue (x - y) p room post
+
+stepLeft : (d : Bit) (x y : ℕ) (l r : Exit) (p : Post) → Order d x y →
+  (x < y → Delivers l p) → (y ≤ x → Delivers r p) →
+  Delivers (chosen (decision d) l r) p
+stepLeft yes x y l r p h a b = a h
+stepLeft no x y l r p h a b = b h
+
+-- Move the result across the checked equality between the extracted
+-- runtime interpreter and the specification of recursive evaluation.
+deliver : (e : Env) (o : Observe) (t : Term) (p : Post) →
+  Delivers (intended e o checked t) p → Delivers (run e o checked t) p
+deliver e o t p evidence =
+  coe 1 0 (i. Delivers (evaluatorAgreement e o checked t i) p) evidence
+
+-- Atomic comparisons execute their operands in the caller's environment.
+-- Unreachable tests are explicit failures. Guards go through the same
+-- operation dispatch as the runtime's holds function.
+abbrev noBranches : Observe
+noBranches m n = raised (missing n)
+abbrev compareValues : (ℕ → ℕ → Type 0) → Exit → Exit → Type 0
+compareValues f (number a) (number b) = f a b
+compareValues f (number a) (missing k) = 0 < 0
+compareValues f (number a) underflow = 0 < 0
+compareValues f (number a) overflow = 0 < 0
+compareValues f (missing k) y = 0 < 0
+compareValues f underflow y = 0 < 0
+compareValues f overflow y = 0 < 0
+abbrev branchChoice : Exit → Exit → Choice
+branchChoice (number a) (number b) = decision (lt a b)
+branchChoice (number a) (missing k) = raised (missing k)
+branchChoice (number a) underflow = raised underflow
+branchChoice (number a) overflow = raised overflow
+branchChoice (missing k) y = raised (missing k)
+branchChoice underflow y = raised underflow
+branchChoice overflow y = raised overflow

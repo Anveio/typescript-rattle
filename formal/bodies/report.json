@@ -3,6 +3,7 @@
     "wholeProgramVerified": false,
     "directRattle": 4,
     "conditionalTypeScript": 78,
+    "bridge": "All four parsed helpers return in range and meet their contracts in the extracted TypeScript evaluator. Conditions and contracts use the runtime comparison table. Assumes the parsed trees, environment construction and exact integer primitives.",
     "moduleStartup": "Imports, binding and hook order under standard module resolution and successful host calls.",
     "stream": "One ordered UTF-8 framed reply per accepted request with original ID, given correct decoder events, serialization and writes."
   },
@@ -109,10 +110,15 @@
     "startup": {
       "decls": 29,
       "proofHash": "fe638bbd82435fa6f5626d0238ecde0ff340390ee6d4c20c2d153ec310fb13a0"
+    },
+    "bridge": {
+      "decls": 81,
+      "proofHash": "268359faa8ce15435fdc37154e15332298e27ea6d101c47d2b760531f57e3c2e"
     }
   },
-  "rejected": 257,
+  "rejected": 264,
   "failures": {
+    "bridge": 7,
     "startup": 11,
     "stream": 6,
     "projections": 10,
