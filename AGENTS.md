@@ -20,6 +20,8 @@ npm test
 | [mapper/proof.mjs](mapper/proof.mjs) | Translate each function into an AnTT theorem over natural numbers. Check intermediate arithmetic safety and every postcondition. |
 | [scripts/prove.mjs](scripts/prove.mjs) | Rebuild proof files from disk, run AnTT with its cache disabled and record digests on success. |
 | [test.mjs](test.mjs) | Exercise the real compiler and runtime in temporary projects, including negative cases. |
+| [formal/](formal/README.md) | Prove decimal ordering and both directions of the bound and predicate rules. Run `npm run test:mapper` and keep the targeted mutation tests. |
+| [dogfood/](dogfood/README.md) | Replay `npm run test:fixtures` on disposable pinned projects. Keep production coverage distinct from generated probes. |
 
 The root package manifest serves consumers installing from GitHub. The local `file:mapper` development dependency lets this repository run the same mapper before installation elsewhere. Keep the manifests consistent.
 
@@ -35,7 +37,9 @@ The root package manifest serves consumers installing from GitHub. The local `fi
 
 Only the recognized expression language is modeled. `requires` compares individual parameters or constants with `<`, `≤`, `>`, `≥` or `≡`. Separate AnTT operators from names with spaces. Multiple clauses are conjunctive. Function bodies may use parentheses. Each expression has a limit of 128 atoms or groups. There is no control flow, user-defined types, imports between Rattle modules or native execution in the Node loader.
 
-The checker rejects contradictory preconditions. For each function, the generated theorem assumes the parameter bounds and preconditions, proves every operation is in range and substitutes the result into each postcondition. A function with no `ensures` has only arithmetic safety obligations. AnTT’s `omega` tactic may fail on nonlinear expressions. AnTT and its native natural-number extension, the parser, the source translation and the Node implementation are trusted. A changed JavaScript implementation needs its own tests.
+For each function, AnTT checks a concrete witness against the same bounds and preconditions used by the universal theorem. That theorem proves every operation is in range and substitutes the result into each postcondition. A function with no `ensures` has only arithmetic safety obligations in the universal theorem. AnTT’s `omega` tactic may fail on nonlinear expressions. AnTT and its native natural-number extension, the parser, the source translation and the Node implementation are trusted. A changed JavaScript implementation needs its own tests.
+
+When changing an operator, keep dispatch independent of operand values. Update the independent specification in [formal/lowering.mjs](formal/lowering.mjs) and check both soundness and completeness. If the aliases change, compare the recursive rules with [formal/order.antt.in](formal/order.antt.in) before updating the reviewed digest. The model extracts the two tables and numeric cap on every run.
 
 ## Native verification
 

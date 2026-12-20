@@ -1,5 +1,5 @@
 // Regenerate the public figures using only Node and the recorded trial rows.
-import {readFileSync,writeFileSync,existsSync} from "node:fs";
+import {readFileSync,writeFileSync} from "node:fs";
 process.chdir(import.meta.dirname);
 const [headers,...lines]=readFileSync("runs.csv","utf8").trim().split(/\r?\n/);
 const fields=headers.split(",");
@@ -64,15 +64,23 @@ figure("time","02   /   AGENT TIME",timeSaved+" less agent time for the smaller 
   text(747,184,18,"All eight",navy,700)+[1,2,3,4,5].map((r,i)=>lane(r,222+i*43)).join(""),
   "Linear scale. Timings include local checks and exclude harness development and native CI.");
 
-if(existsSync("feedback.json")){
-  const samples=JSON.parse(readFileSync("feedback.json","utf8")).filter(r=>!r.warmup);
-  const med=(accept,key)=>median(samples.filter(r=>r.valid===accept).map(r=>r[key]));
-  const latency=(y,accept)=>{
-    const a=med(accept,"native_ms"), b=med(accept,"tsc_ms");
-    return bars(y,(accept?"Valid":"Invalid")+" calls · median ms",a,b,(a/b).toFixed(1)+"× time ratio",["Native Bazel","TypeScript"]);
-  };
-  figure("feedback","03   /   COMPILER FEEDBACK","How long until a changed call gets a verdict?",
-    "Same literal arguments, one Linux runner. Warm-up excluded. Both tools agreed on every call.",
-    latency(186,false)+latency(340,true),
-    "TypeScript checks the call. Native Bazel also builds and verifies the Rattle library.");
+const runs=["feedback.json","feedback-repeat.json"].map(file=>
+  JSON.parse(readFileSync(file,"utf8")).filter(r=>!r.warmup));
+function latency(y,index,valid){
+  const subset=runs[index].filter(r=>r.valid===valid);
+  const med=key=>median(subset.map(r=>r[key]));
+  const a=med("native_ms"),b=med("tsc_ms");
+  const scale=365/2300;
+  return text(42,y+4,18,(valid?"Valid":"Invalid")+" · run "+(index+1),ink,600)+
+    rect(205,y-12,a*scale,10,navy,2)+rect(205,y+2,b*scale,10,teal,2)+
+    text(686,y+5,19,fmt(a),navy,600,"end")+text(817,y+5,19,fmt(b),teal,600,"end")+
+    text(918,y+5,20,(a/b).toFixed(1)+"×",ink,700,"end");
 }
+figure("feedback","03   /   COMPILER FEEDBACK","How long until a changed call gets a verdict?",
+  "Median milliseconds on two Linux runners. Each repeated the same 11 calls after warm-up.",
+  text(42,185,17,"Calls",muted,600)+text(205,185,17,"Elapsed time",muted,600)+
+  text(686,185,17,"Native Bazel",navy,700,"end")+text(817,185,17,"TypeScript",teal,700,"end")+
+  text(918,185,17,"Ratio",muted,600,"end")+
+  latency(232,0,false)+latency(284,1,false)+rect(42,316,876,1,pale)+
+  latency(355,0,true)+latency(407,1,true),
+  "TypeScript checks the call. Native Bazel also builds and verifies the Rattle library.");
