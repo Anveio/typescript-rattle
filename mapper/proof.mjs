@@ -15,6 +15,19 @@ const maximum = 4294967295;
 
 function fail(start, message) { throw Object.assign(new Error(message), {start}); }
 
+// Keep the production operator dispatch independent of the operand values.
+// The formal checks instantiate these exact two functions with symbolic x,y.
+export function lowerBounds(a,b,op,bound) {
+  if (["<","≤","≡"].includes(op)) bound(a,b,Number(op === "<"));
+  if ([">","≥","≡"].includes(op)) bound(b,a,Number(op === ">"));
+}
+
+export function proposition(a,b,op) {
+  if (op === ">") return b + " < " + a;
+  if (op === "≥") return b + " ≤ " + a;
+  return a + " " + op + " " + b;
+}
+
 // A system of comparisons between variables and constants is a set of lower
 // bounds. Relax them from zero and reject contradictory preconditions before
 // attempting a universally quantified implication.
@@ -31,10 +44,7 @@ function checkDomain(fn) {
       minimum.set(b.name, n);
       changed = true;
     }
-    for (const {left:a, right:b, op} of fn.requires) {
-      if (["<","≤","≡"].includes(op)) bound(a,b,Number(op === "<"));
-      if ([">","≥","≡"].includes(op)) bound(b,a,Number(op === ">"));
-    }
+    for (const {left,right,op} of fn.requires) lowerBounds(left,right,op,bound);
     if (!changed) return fn.params.map(p => minimum.get(p.name));
   }
   empty();
@@ -60,10 +70,7 @@ function theorem(fn, index) {
     return term;
   }
   function comparison(c) {
-    const a = expr(c.left), b = expr(c.right);
-    if (c.op === ">") return b + " < " + a;
-    if (c.op === "≥") return b + " ≤ " + a;
-    return a + " " + c.op + " " + b;
+    return proposition(expr(c.left),expr(c.right),c.op);
   }
   const hypotheses = [...names.map(n => n + " ≤ " + maximum), ...fn.requires.map(comparison)];
   const result = expr(fn.body,true);
