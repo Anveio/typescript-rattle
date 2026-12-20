@@ -1,0 +1,7 @@
+#[total]
+pub fn frame_count(first: u32, end: u32) -> u32
+requires { first < end }
+ensures { first + result ≡ end }
+{
+    end - first
+}

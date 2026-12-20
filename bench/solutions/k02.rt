@@ -1,0 +1,69 @@
+#[total]
+pub fn frame_count(first: u32, end: u32) -> u32
+    requires { first < end }
+    ensures { first + result ≡ end }
+{
+    end - first
+}
+
+#[total]
+pub fn last_frame(end: u32) -> u32
+    requires { 0 < end }
+    ensures { result + 1 ≡ end }
+{
+    end - 1
+}
+
+#[total]
+pub fn clip_offset(first: u32, frame: u32) -> u32
+    requires { first ≤ frame }
+    ensures { first + result ≡ frame }
+{
+    frame - first
+}
+
+#[total]
+pub fn place_clip(start: u32, duration: u32) -> u32
+    requires { start ≤ 2147483647 }
+    requires { duration ≤ 2147483647 }
+    ensures { result ≡ start + duration }
+{
+    start + duration
+}
+
+#[total]
+pub fn trim(length: u32, head: u32, tail: u32) -> u32
+    requires { 100 ≤ length }
+    requires { head ≤ 50 }
+    requires { tail ≤ 50 }
+    ensures { result + head + tail ≡ length }
+{
+    length - head - tail
+}
+
+#[total]
+pub fn dissolve(a: u32, b: u32, overlap: u32) -> u32
+    requires { a ≤ 2147483647 }
+    requires { b ≤ 2147483647 }
+    requires { overlap ≤ a }
+    requires { overlap ≤ b }
+    ensures { result + overlap ≡ a + b }
+{
+    a + b - overlap
+}
+
+#[total]
+pub fn seconds_to_frames(seconds: u32) -> u32
+    requires { seconds ≤ 71582788 }
+    ensures { result ≡ seconds * 60 }
+{
+    seconds * 60
+}
+
+#[total]
+pub fn audio_start(frame: u32) -> u32
+    requires { frame ≤ 5368709 }
+    ensures { result ≡ frame * 800 }
+{
+    frame * 800
+}
