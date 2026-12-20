@@ -22,12 +22,30 @@ ANTT
 sha256sum "$dir/src/main.rt"
 cd "$root"
 target=$(basename "$dir")
-bazel --ignore_all_rc_files build --@rules_rust//rust/toolchain/channel=nightly \
-  --incompatible_strict_action_env --sandbox_default_allow_network=false \
-  --lockfile_mode=error --run_validations "//$target:tsprogram"
+build_program() {
+  bazel --ignore_all_rc_files build --@rules_rust//rust/toolchain/channel=nightly \
+    --incompatible_strict_action_env --sandbox_default_allow_network=false \
+    --lockfile_mode=error --run_validations "//$target:tsprogram"
+}
+build_program
 program="bazel-bin/$target/tsprogram"
 test -x "$program"
-test ! -s "$program.verdict.axioms"
+# The pinned _binary_impl emits this file only for a nonempty axiom list.
+# A closed target with axioms = [] must have no such output.
+test ! -e "$program.verdict.axioms"
 sha256sum "$program"
 "$program"
 echo "Verified native client exited with status zero."
+
+# Change a reachable body in the temporary package and rebuild the same
+# target. A parser failure, timeout or unrelated build error cannot pass.
+grep -Fxq '    count == 0' "$dir/src/main.rt"
+sed -i 's/^    count == 0$/    count == 1/' "$dir/src/main.rt"
+if build_program > "$dir/negative.log" 2>&1; then
+  echo "Native verification accepted a false predicate" >&2
+  exit 1
+fi
+cat "$dir/negative.log"
+grep -Fq 'unconditional' "$dir/negative.log"
+grep -Eq 'unconditional-returns-goal|unconditional-ensures-as-written' "$dir/negative.log"
+echo "Rejected the mutated predicate at its native return proof."
