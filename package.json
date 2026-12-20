@@ -1,7 +1,17 @@
 {
   "name": "typescript-rattle",
   "version": "0.1.0",
-  "description": "Import Rattle arithmetic into TypeScript, check calls and prove contracts with AnTT.",
+  "description": "Migrate TypeScript arithmetic to Rattle one function at a time. Check calls with TypeScript 7.1, prove contracts with AnTT and run on Bun or Node.js.",
+  "keywords": [
+    "typescript",
+    "rattle",
+    "content-mapper",
+    "bun",
+    "formal-verification",
+    "incremental-migration",
+    "contracts",
+    "antt"
+  ],
   "type": "module",
   "license": "MIT",
   "private": true,
@@ -32,17 +42,23 @@
     "demo": "node --import ./register.mjs src/example.ts",
     "setup:antt": "sh scripts/setup-antt.sh",
     "prove": "node scripts/prove.mjs",
-    "verify": "npm run check && npm run prove",
+    "verify": "tsc --noEmit --runExternalCode && node scripts/prove.mjs",
     "verify:native": "node scripts/native.mjs src/cuts.rt",
     "test": "node test.mjs",
     "test:proof": "node test.mjs --proof",
-    "test:mapper": "node formal/check.mjs && node scripts/test-comparator.mjs && node scripts/test-witness.mjs",
-    "test:fixtures": "node dogfood/sweep.mjs ky && node dogfood/sweep.mjs ts-pattern && node dogfood/report.mjs"
+    "test:mapper": "node formal/check.mjs && node scripts/test-comparator.mjs && node scripts/test-witness.mjs && node scripts/test-branches.mjs",
+    "test:fixtures": "node dogfood/sweep.mjs ky && node dogfood/sweep.mjs ts-pattern && node dogfood/report.mjs",
+    "test:ky": "bun --preload ./register.mjs ky/check.mjs"
   },
   "engines": {
     "node": ">=24.3"
   },
+  "workspaces": [
+    "mapper"
+  ],
   "devDependencies": {
+    "@sindresorhus/tsconfig": "8.1.0",
+    "@type-challenges/utils": "0.1.1",
     "local-rt-mapper": "file:mapper",
     "typescript": "7.1.2"
   }

@@ -1,0 +1,1540 @@
+{
+  "pin": "1feef4d0774c3704a5bf1e36f3c9f4e10367b72a",
+  "sourceDigest": "7518ef3be626e4e86f7f9ff2b2f2bec6542fcfa97956d72f83e9298a049c261d",
+  "compiler": "7.1.2",
+  "summary": {
+    "files": 31,
+    "runtimeFiles": 21,
+    "typeOnlyFiles": 10,
+    "functions": 178,
+    "modules": 21,
+    "units": 199,
+    "jsTokens": 13907,
+    "unitsWithScopedProperty": 44,
+    "tokensInThoseUnits": 1400,
+    "wholeProgramVerified": false,
+    "completeRattleRewrite": false
+  },
+  "groups": [
+    {
+      "name": "Multipart strings",
+      "claim": "CRLF normalization and exact CR, LF and quote escaping for strings",
+      "ids": [
+        "source/utils/body.ts:28:29",
+        "source/utils/body.ts:29:28"
+      ],
+      "jsTokens": 38,
+      "assumptions": []
+    },
+    {
+      "name": "Value guards",
+      "claim": "Return or throw result for 14 classes of JavaScript values",
+      "ids": [
+        "source/utils/is.ts:2:25",
+        "source/utils/is.ts:5:33",
+        "source/utils/is.ts:8:36"
+      ],
+      "jsTokens": 40,
+      "assumptions": []
+    },
+    {
+      "name": "Observation order",
+      "claim": "Decision tree equality given host observations of type, identity, tags, brand and name",
+      "ids": [
+        "source/utils/is.ts:13:24",
+        "source/utils/is.ts:17:26",
+        "source/utils/is.ts:52:27",
+        "source/utils/type-guards.ts:9:21",
+        "source/utils/type-guards.ts:36:1",
+        "source/utils/type-guards.ts:59:1",
+        "source/utils/type-guards.ts:81:1",
+        "source/utils/type-guards.ts:103:1",
+        "source/utils/type-guards.ts:130:1",
+        "source/utils/type-guards.ts:153:1"
+      ],
+      "jsTokens": 171,
+      "assumptions": []
+    },
+    {
+      "name": "Timeout",
+      "claim": "Equivalence to a settlement and cleanup policy for every finite timer, reply and failure schedule",
+      "ids": [
+        "source/utils/timeout.ts:11:1",
+        "source/utils/timeout.ts:21:28",
+        "source/utils/timeout.ts:22:27",
+        "source/utils/timeout.ts:33:30"
+      ],
+      "jsTokens": 129,
+      "assumptions": [
+        "Standard timers and promises with cleanup before the next timer task. No reentrancy, throwing cleanup or thenable responses. Cancellation is an attempt."
+      ]
+    },
+    {
+      "name": "options",
+      "claim": "Own option forwarding, search parameter branches, method normalization and four retry callbacks",
+      "ids": [
+        "source/utils/options.ts:5:35",
+        "source/utils/options.ts:32:36",
+        "source/utils/normalize.ts:6:39",
+        "source/utils/normalize.ts:14:37",
+        "source/utils/normalize.ts:42:54",
+        "source/utils/normalize.ts:58:15",
+        "source/utils/normalize.ts:62:33",
+        "source/utils/normalize.ts:89:56"
+      ],
+      "jsTokens": 281,
+      "assumptions": [
+        "Forwarding assumes stable ordinary option and registry objects, standard own-key enumeration, stable reads and successful own data-property definitions. No mutating accessors or proxies.",
+        "Search parameter checks prove the order and branches of host observations including propagated exceptions. The host implements URLSearchParams, array checks, optional reads, trim and Boolean conversion.",
+        "Primitive method strings, standard stable case conversion and unchanged method registries. Opaque input, uppercase and lowercase identities are supplied by the host.",
+        "Callbacks assume ordinary Object.entries pairs and standard array iteration. The validator observation supplies its Boolean result or exception. The enclosing retry normalizer is outside these proofs."
+      ]
+    },
+    {
+      "name": "errors",
+      "claim": "Error construction, identity, message components and field writes",
+      "ids": [
+        "source/errors/KyError.ts:11:2",
+        "source/errors/TimeoutError.ts:11:2",
+        "source/errors/NetworkError.ts:15:2",
+        "source/errors/ResponseSizeError.ts:25:2",
+        "source/errors/SchemaValidationError.ts:29:2",
+        "source/errors/HTTPError.ts:22:2",
+        "source/errors/NonError.ts:12:2",
+        "source/errors/NonError.ts:19:2"
+      ],
+      "jsTokens": 301,
+      "assumptions": [
+        "Ordinary fresh errors and prototypes, standard Error and KyError forwarding, correct imports and normal host construction. Identity tokens represent input values. The model checks the arguments to super and the ordered field writes, excluding stacks and module evaluation.",
+        "Stable request fields and standard numeric HTTP response statuses. ToString and trim with its truthiness test are host observations. The model relates their inputs and message assembly.",
+        "NonError assumes stable string properties or a trapped access. The isError observation may return either verdict or throw. The model excludes accessors that change values between reads and side effects of host observations."
+      ]
+    },
+    {
+      "name": "budget",
+      "claim": "Timeout selection, exhaustion, clamping, tie handling and disabled limits",
+      "ids": [
+        "source/core/Ky.ts:230:31",
+        "source/core/Ky.ts:834:38",
+        "source/core/Ky.ts:873:2",
+        "source/core/Ky.ts:887:2",
+        "source/core/Ky.ts:1020:2",
+        "source/core/Ky.ts:1270:2"
+      ],
+      "jsTokens": 274,
+      "assumptions": [
+        "Validated stable timeout values, native Math.min and Math.max, finite clock readings and either a finite deadline or the disabled +Infinity marker. No NaN. A backwards clock can increase remaining time.",
+        "Finite durations use non-negative ticks at a shared scale. The clamp uses the observed signed difference when subtraction rounds. Exact deadline-minus-clock arithmetic is proved for exact ticks. Comparisons use the host ordering, identifying signed zeros.",
+        "TimeoutError construction and request lookup are assumed to succeed. Proofs cover the decision to throw and the selected timeout, not exception text, request identity, event-loop scheduling or clock accuracy."
+      ]
+    },
+    {
+      "name": "progress",
+      "claim": "Chunk order, cumulative byte counts and final progress reporting",
+      "ids": [
+        "source/utils/body.ts:81:22",
+        "source/utils/body.ts:86:3",
+        "source/utils/body.ts:107:3"
+      ],
+      "jsTokens": 166,
+      "assumptions": [
+        "Finite normally completed stream, ordered transform calls then one flush, stable chunks and lengths, callable progress handler, no throws or re-entry. Nonnegative finite total and exactly representable cumulative byte sums up to Number.MAX_SAFE_INTEGER. JS division classified by comparison to one, assuming 1 - Number.EPSILON is strictly below one. No proof of exact fractions, reported total estimates, backpressure, cancellation, stream errors or monotonic percentages."
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": "source/core/Ky.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 354,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:66:24",
+      "name": "getCurrentTime",
+      "kind": "ArrowFunction",
+      "jsTokens": 16,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:70:25",
+      "name": "raceWithTimeout",
+      "kind": "ArrowFunction",
+      "jsTokens": 111,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:76:43",
+      "name": "<callback Promise>",
+      "kind": "ArrowFunction",
+      "jsTokens": 41,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:83:20",
+      "name": "abortListener",
+      "kind": "ArrowFunction",
+      "jsTokens": 12,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:93:47",
+      "name": "<callback Promise>",
+      "kind": "ArrowFunction",
+      "jsTokens": 12,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:94:28",
+      "name": "<callback setTimeout>",
+      "kind": "ArrowFunction",
+      "jsTokens": 10,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:113:28",
+      "name": "cancelReturnedBody",
+      "kind": "ArrowFunction",
+      "jsTokens": 25,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:120:28",
+      "name": "releaseWhenSettled",
+      "kind": "ArrowFunction",
+      "jsTokens": 18,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:121:55",
+      "name": "<callback operationPromise.then(cancelReturnedBody).catch>",
+      "kind": "ArrowFunction",
+      "jsTokens": 4,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:129:27",
+      "name": "createTextDecoder",
+      "kind": "ArrowFunction",
+      "jsTokens": 56,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:141:27",
+      "name": "isJsonContentType",
+      "kind": "ArrowFunction",
+      "jsTokens": 97,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:164:26",
+      "name": "readResponseText",
+      "kind": "ArrowFunction",
+      "jsTokens": 154,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:189:19",
+      "name": "<anonymous>",
+      "kind": "ArrowFunction",
+      "jsTokens": 113,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:221:30",
+      "name": "<callback reader.cancel().catch>",
+      "kind": "ArrowFunction",
+      "jsTokens": 4,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:230:31",
+      "name": "validateTimeoutOption",
+      "kind": "ArrowFunction",
+      "jsTokens": 56,
+      "property": "budget"
+    },
+    {
+      "id": "source/core/Ky.ts:246:29",
+      "name": "withAttemptDefaults",
+      "kind": "ArrowFunction",
+      "jsTokens": 32,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:249:33",
+      "name": "validateCallbackOptions",
+      "kind": "ArrowFunction",
+      "jsTokens": 81,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:267:25",
+      "name": "isAbsoluteInput",
+      "kind": "ArrowFunction",
+      "jsTokens": 10,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:270:40",
+      "name": "normalizeInputForProtocolCheck",
+      "kind": "ArrowFunction",
+      "jsTokens": 19,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:274:22",
+      "name": "resolveInput",
+      "kind": "ArrowFunction",
+      "jsTokens": 122,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:301:31",
+      "name": "deleteSearchParameter",
+      "kind": "ArrowFunction",
+      "jsTokens": 30,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:308:31",
+      "name": "applySearchParameters",
+      "kind": "ArrowFunction",
+      "jsTokens": 183,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:340:1",
+      "name": "cloneInitHookOptions",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 70,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:357:32",
+      "name": "validateJsonWithSchema",
+      "kind": "ArrowFunction",
+      "jsTokens": 86,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:377:2",
+      "name": "create",
+      "kind": "MethodDeclaration",
+      "jsTokens": 98,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:387:19",
+      "name": "<anonymous>",
+      "kind": "ArrowFunction",
+      "jsTokens": 77,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:411:19",
+      "name": "result[type]",
+      "kind": "ArrowFunction",
+      "jsTokens": 176,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:426:30",
+      "name": "<callback ky.#raceBodyRead>",
+      "kind": "ArrowFunction",
+      "jsTokens": 10,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:429:41",
+      "name": "<callback ky.#raceBodyRead>",
+      "kind": "ArrowFunction",
+      "jsTokens": 9,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:434:47",
+      "name": "<callback ky.#raceWithTimeout>",
+      "kind": "ArrowFunction",
+      "jsTokens": 58,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:486:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 745,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:618:2",
+      "name": "#run",
+      "kind": "MethodDeclaration",
+      "jsTokens": 291,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:688:2",
+      "name": "#calculateDelay",
+      "kind": "MethodDeclaration",
+      "jsTokens": 123,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:711:2",
+      "name": "#calculateRetryDelay",
+      "kind": "MethodDeclaration",
+      "jsTokens": 342,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:733:47",
+      "name": "<callback this.#raceWithTimeout>",
+      "kind": "ArrowFunction",
+      "jsTokens": 20,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:780:2",
+      "name": "#decorateResponse",
+      "kind": "MethodDeclaration",
+      "jsTokens": 73,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:788:19",
+      "name": "response.json",
+      "kind": "ArrowFunction",
+      "jsTokens": 19,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:792:20",
+      "name": "response.clone",
+      "kind": "ArrowFunction",
+      "jsTokens": 18,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:798:2",
+      "name": "#throwProcessedError",
+      "kind": "MethodDeclaration",
+      "jsTokens": 105,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:829:2",
+      "name": "#getResponseData",
+      "kind": "MethodDeclaration",
+      "jsTokens": 154,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:834:38",
+      "name": "throwIfTotalTimeoutReached",
+      "kind": "ArrowFunction",
+      "jsTokens": 28,
+      "property": "budget"
+    },
+    {
+      "id": "source/core/Ky.ts:861:61",
+      "name": "<callback Promise.resolve().then>",
+      "kind": "ArrowFunction",
+      "jsTokens": 13,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:861:174",
+      "name": "<callback raceWithTimeout(Promise.resolve().then(() => this.#parseJson(tex>",
+      "kind": "ArrowFunction",
+      "jsTokens": 14,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:873:2",
+      "name": "#getErrorDataTimeout",
+      "kind": "MethodDeclaration",
+      "jsTokens": 70,
+      "property": "budget"
+    },
+    {
+      "id": "source/core/Ky.ts:887:2",
+      "name": "#getEffectiveTimeout",
+      "kind": "MethodDeclaration",
+      "jsTokens": 70,
+      "property": "budget"
+    },
+    {
+      "id": "source/core/Ky.ts:899:2",
+      "name": "#raceBodyRead",
+      "kind": "MethodDeclaration",
+      "jsTokens": 210,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:943:2",
+      "name": "#raceWithTimeout",
+      "kind": "MethodDeclaration",
+      "jsTokens": 184,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:990:2",
+      "name": "#parseJson",
+      "kind": "MethodDeclaration",
+      "jsTokens": 40,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:995:2",
+      "name": "#createManagedSignal",
+      "kind": "MethodDeclaration",
+      "jsTokens": 33,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1002:2",
+      "name": "#shouldThrowHttpErrors",
+      "kind": "MethodDeclaration",
+      "jsTokens": 70,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1016:2",
+      "name": "#sentRequest",
+      "kind": "GetAccessor",
+      "jsTokens": 15,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1020:2",
+      "name": "#throwIfTotalTimeoutExhausted",
+      "kind": "MethodDeclaration",
+      "jsTokens": 29,
+      "property": "budget"
+    },
+    {
+      "id": "source/core/Ky.ts:1026:2",
+      "name": "#runBeforeRequestHooks",
+      "kind": "MethodDeclaration",
+      "jsTokens": 94,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1029:47",
+      "name": "<callback this.#raceWithTimeout>",
+      "kind": "ArrowFunction",
+      "jsTokens": 27,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1050:2",
+      "name": "#runAfterResponseHooks",
+      "kind": "MethodDeclaration",
+      "jsTokens": 186,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1061:52",
+      "name": "<callback this.#raceWithTimeout>",
+      "kind": "ArrowFunction",
+      "jsTokens": 33,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1102:2",
+      "name": "#retry",
+      "kind": "MethodDeclaration",
+      "jsTokens": 31,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1110:2",
+      "name": "#retryFromError",
+      "kind": "MethodDeclaration",
+      "jsTokens": 363,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1152:46",
+      "name": "<callback this.#raceWithTimeout>",
+      "kind": "ArrowFunction",
+      "jsTokens": 40,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1203:2",
+      "name": "#fetch",
+      "kind": "MethodDeclaration",
+      "jsTokens": 302,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1265:2",
+      "name": "#throwIfAbortedByUser",
+      "kind": "MethodDeclaration",
+      "jsTokens": 13,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1270:2",
+      "name": "#getRemainingTotalTimeout",
+      "kind": "MethodDeclaration",
+      "jsTokens": 21,
+      "property": "budget"
+    },
+    {
+      "id": "source/core/Ky.ts:1275:2",
+      "name": "#applyBeforeRetryOptions",
+      "kind": "MethodDeclaration",
+      "jsTokens": 110,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1294:2",
+      "name": "#getNormalizedOptions",
+      "kind": "MethodDeclaration",
+      "jsTokens": 43,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1313:2",
+      "name": "#assignRequest",
+      "kind": "MethodDeclaration",
+      "jsTokens": 39,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1324:2",
+      "name": "#withManagedSignal",
+      "kind": "MethodDeclaration",
+      "jsTokens": 58,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1337:2",
+      "name": "#getResponseRequest",
+      "kind": "MethodDeclaration",
+      "jsTokens": 20,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1341:2",
+      "name": "#setResponseRequest",
+      "kind": "MethodDeclaration",
+      "jsTokens": 22,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1346:2",
+      "name": "#limitResponseSize",
+      "kind": "MethodDeclaration",
+      "jsTokens": 37,
+      "property": null
+    },
+    {
+      "id": "source/core/Ky.ts:1351:2",
+      "name": "#wrapRequestWithUploadProgress",
+      "kind": "MethodDeclaration",
+      "jsTokens": 46,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 317,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:4:40",
+      "name": "<anonymous>",
+      "kind": "ArrowFunction",
+      "jsTokens": 96,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:15:4",
+      "name": "duplex",
+      "kind": "GetAccessor",
+      "jsTokens": 13,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:38:18",
+      "name": "validate",
+      "kind": "ArrowFunction",
+      "jsTokens": 4,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:56:42",
+      "name": "getSupportedResponseTypes",
+      "kind": "ArrowFunction",
+      "jsTokens": 13,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:57:75",
+      "name": "<callback (Object.keys(responseTypes) as Array<keyof typeof responseTypes>>",
+      "kind": "ArrowFunction",
+      "jsTokens": 16,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:162:2",
+      "name": "isRetryMarker",
+      "kind": "GetAccessor",
+      "jsTokens": 9,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:168:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 12,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:173:30",
+      "name": "isRetryMarker",
+      "kind": "ArrowFunction",
+      "jsTokens": 13,
+      "property": null
+    },
+    {
+      "id": "source/core/constants.ts:261:22",
+      "name": "retry",
+      "kind": "ArrowFunction",
+      "jsTokens": 9,
+      "property": null
+    },
+    {
+      "id": "source/core/retry-timing.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 77,
+      "property": null
+    },
+    {
+      "id": "source/core/retry-timing.ts:25:37",
+      "name": "getRetryTimingHeader",
+      "kind": "ArrowFunction",
+      "jsTokens": 78,
+      "property": null
+    },
+    {
+      "id": "source/core/retry-timing.ts:43:25",
+      "name": "createTimestamp",
+      "kind": "ArrowFunction",
+      "jsTokens": 202,
+      "property": null
+    },
+    {
+      "id": "source/core/retry-timing.ts:78:20",
+      "name": "getCapture",
+      "kind": "ArrowFunction",
+      "jsTokens": 10,
+      "property": null
+    },
+    {
+      "id": "source/core/retry-timing.ts:80:19",
+      "name": "parseDate",
+      "kind": "ArrowFunction",
+      "jsTokens": 387,
+      "property": null
+    },
+    {
+      "id": "source/core/retry-timing.ts:143:42",
+      "name": "calculateRetryTimingDelay",
+      "kind": "ArrowFunction",
+      "jsTokens": 97,
+      "property": null
+    },
+    {
+      "id": "source/errors/ForceRetryError.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 41,
+      "property": null
+    },
+    {
+      "id": "source/errors/ForceRetryError.ts:17:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 167,
+      "property": null
+    },
+    {
+      "id": "source/errors/HTTPError.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 27,
+      "property": null
+    },
+    {
+      "id": "source/errors/HTTPError.ts:22:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 97,
+      "property": "errors"
+    },
+    {
+      "id": "source/errors/KyError.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 12,
+      "property": null
+    },
+    {
+      "id": "source/errors/KyError.ts:11:2",
+      "name": "isKyError",
+      "kind": "GetAccessor",
+      "jsTokens": 9,
+      "property": "errors"
+    },
+    {
+      "id": "source/errors/NetworkError.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 21,
+      "property": null
+    },
+    {
+      "id": "source/errors/NetworkError.ts:15:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 29,
+      "property": "errors"
+    },
+    {
+      "id": "source/errors/NonError.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 23,
+      "property": null
+    },
+    {
+      "id": "source/errors/NonError.ts:12:2",
+      "name": "wrap",
+      "kind": "MethodDeclaration",
+      "jsTokens": 21,
+      "property": "errors"
+    },
+    {
+      "id": "source/errors/NonError.ts:19:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 68,
+      "property": "errors"
+    },
+    {
+      "id": "source/errors/ResponseSizeError.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 23,
+      "property": null
+    },
+    {
+      "id": "source/errors/ResponseSizeError.ts:25:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 35,
+      "property": "errors"
+    },
+    {
+      "id": "source/errors/SchemaValidationError.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 14,
+      "property": null
+    },
+    {
+      "id": "source/errors/SchemaValidationError.ts:29:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 17,
+      "property": "errors"
+    },
+    {
+      "id": "source/errors/TimeoutError.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 21,
+      "property": null
+    },
+    {
+      "id": "source/errors/TimeoutError.ts:11:2",
+      "name": "constructor",
+      "kind": "Constructor",
+      "jsTokens": 25,
+      "property": "errors"
+    },
+    {
+      "id": "source/index.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 124,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:17:23",
+      "name": "createRequest",
+      "kind": "ArrowFunction",
+      "jsTokens": 59,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:26:19",
+      "name": "result[type]",
+      "kind": "ArrowFunction",
+      "jsTokens": 5,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:33:24",
+      "name": "createInstance",
+      "kind": "ArrowFunction",
+      "jsTokens": 50,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:35:43",
+      "name": "ky",
+      "kind": "ArrowFunction",
+      "jsTokens": 11,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:35:101",
+      "name": "<callback createRequest>",
+      "kind": "ArrowFunction",
+      "jsTokens": 9,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:39:16",
+      "name": "ky[method]",
+      "kind": "ArrowFunction",
+      "jsTokens": 11,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:39:74",
+      "name": "<callback createRequest>",
+      "kind": "ArrowFunction",
+      "jsTokens": 13,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:42:14",
+      "name": "ky.create",
+      "kind": "ArrowFunction",
+      "jsTokens": 11,
+      "property": null
+    },
+    {
+      "id": "source/index.ts:43:14",
+      "name": "ky.extend",
+      "kind": "ArrowFunction",
+      "jsTokens": 39,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 112,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:16:27",
+      "name": "cancelBody",
+      "kind": "ArrowFunction",
+      "jsTokens": 38,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:19:28",
+      "name": "<callback body.cancel().catch>",
+      "kind": "ArrowFunction",
+      "jsTokens": 4,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:23:26",
+      "name": "getContentLength",
+      "kind": "ArrowFunction",
+      "jsTokens": 22,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:25:29",
+      "name": "getStringByteLength",
+      "kind": "ArrowFunction",
+      "jsTokens": 12,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:28:29",
+      "name": "normalizeLineBreaks",
+      "kind": "ArrowFunction",
+      "jsTokens": 12,
+      "property": "Multipart strings"
+    },
+    {
+      "id": "source/utils/body.ts:29:28",
+      "name": "escapeFormDataName",
+      "kind": "ArrowFunction",
+      "jsTokens": 26,
+      "property": "Multipart strings"
+    },
+    {
+      "id": "source/utils/body.ts:32:28",
+      "name": "getBodySize",
+      "kind": "ArrowFunction",
+      "jsTokens": 209,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:81:22",
+      "name": "withProgress",
+      "kind": "ArrowFunction",
+      "jsTokens": 33,
+      "property": "progress"
+    },
+    {
+      "id": "source/utils/body.ts:86:3",
+      "name": "transform",
+      "kind": "MethodDeclaration",
+      "jsTokens": 94,
+      "property": "progress"
+    },
+    {
+      "id": "source/utils/body.ts:107:3",
+      "name": "flush",
+      "kind": "MethodDeclaration",
+      "jsTokens": 39,
+      "property": "progress"
+    },
+    {
+      "id": "source/utils/body.ts:115:30",
+      "name": "copyResponseMetadata",
+      "kind": "ArrowFunction",
+      "jsTokens": 187,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:129:5",
+      "name": "value",
+      "kind": "MethodDeclaration",
+      "jsTokens": 28,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:152:4",
+      "name": "value",
+      "kind": "MethodDeclaration",
+      "jsTokens": 41,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:170:23",
+      "name": "wrappableBody",
+      "kind": "ArrowFunction",
+      "jsTokens": 43,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:179:34",
+      "name": "limitResponseSize",
+      "kind": "ArrowFunction",
+      "jsTokens": 83,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:189:3",
+      "name": "transform",
+      "kind": "MethodDeclaration",
+      "jsTokens": 42,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:200:70",
+      "name": "<callback copyResponseMetadata>",
+      "kind": "ArrowFunction",
+      "jsTokens": 9,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:203:31",
+      "name": "streamResponse",
+      "kind": "ArrowFunction",
+      "jsTokens": 94,
+      "property": null
+    },
+    {
+      "id": "source/utils/body.ts:220:30",
+      "name": "streamRequest",
+      "kind": "ArrowFunction",
+      "jsTokens": 112,
+      "property": null
+    },
+    {
+      "id": "source/utils/delay.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 1,
+      "property": null
+    },
+    {
+      "id": "source/utils/delay.ts:9:1",
+      "name": "delay",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 20,
+      "property": null
+    },
+    {
+      "id": "source/utils/delay.ts:13:21",
+      "name": "<callback Promise>",
+      "kind": "ArrowFunction",
+      "jsTokens": 44,
+      "property": null
+    },
+    {
+      "id": "source/utils/delay.ts:19:3",
+      "name": "abortHandler",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 18,
+      "property": null
+    },
+    {
+      "id": "source/utils/delay.ts:24:32",
+      "name": "<callback setTimeout>",
+      "kind": "ArrowFunction",
+      "jsTokens": 18,
+      "property": null
+    },
+    {
+      "id": "source/utils/is-network-error.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 34,
+      "property": null
+    },
+    {
+      "id": "source/utils/is-network-error.ts:15:1",
+      "name": "isRawNetworkError",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 129,
+      "property": null
+    },
+    {
+      "id": "source/utils/is.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 45,
+      "property": null
+    },
+    {
+      "id": "source/utils/is.ts:2:25",
+      "name": "isObject",
+      "kind": "ArrowFunction",
+      "jsTokens": 12,
+      "property": "Value guards"
+    },
+    {
+      "id": "source/utils/is.ts:5:33",
+      "name": "isNonArrayObject",
+      "kind": "ArrowFunction",
+      "jsTokens": 16,
+      "property": "Value guards"
+    },
+    {
+      "id": "source/utils/is.ts:8:36",
+      "name": "isNonNegativeNumber",
+      "kind": "ArrowFunction",
+      "jsTokens": 12,
+      "property": "Value guards"
+    },
+    {
+      "id": "source/utils/is.ts:13:24",
+      "name": "isError",
+      "kind": "ArrowFunction",
+      "jsTokens": 16,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/is.ts:17:26",
+      "name": "isRequest",
+      "kind": "ArrowFunction",
+      "jsTokens": 18,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/is.ts:21:34",
+      "name": "isRequestInstance",
+      "kind": "ArrowFunction",
+      "jsTokens": 107,
+      "property": null
+    },
+    {
+      "id": "source/utils/is.ts:52:27",
+      "name": "isResponse",
+      "kind": "ArrowFunction",
+      "jsTokens": 18,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/merge.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 130,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:20:25",
+      "name": "getReplaceState",
+      "kind": "ArrowFunction",
+      "jsTokens": 37,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:53:30",
+      "name": "replaceOption",
+      "kind": "ArrowFunction",
+      "jsTokens": 26,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:58:11",
+      "name": "toJSON",
+      "kind": "ArrowFunction",
+      "jsTokens": 4,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:63:33",
+      "name": "validateAndMerge",
+      "kind": "ArrowFunction",
+      "jsTokens": 47,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:73:29",
+      "name": "mergeHeaders",
+      "kind": "ArrowFunction",
+      "jsTokens": 76,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:88:23",
+      "name": "isPlainObject",
+      "kind": "ArrowFunction",
+      "jsTokens": 40,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:98:21",
+      "name": "isMergeable",
+      "kind": "ArrowFunction",
+      "jsTokens": 15,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:100:29",
+      "name": "cloneShallow",
+      "kind": "ArrowFunction",
+      "jsTokens": 91,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:125:38",
+      "name": "cloneSearchParameters",
+      "kind": "ArrowFunction",
+      "jsTokens": 21,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:126:35",
+      "name": "<callback value.map>",
+      "kind": "ArrowFunction",
+      "jsTokens": 6,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:129:26",
+      "name": "cloneDeep",
+      "kind": "ArrowFunction",
+      "jsTokens": 199,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:170:24",
+      "name": "toHeaderObject",
+      "kind": "ArrowFunction",
+      "jsTokens": 74,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:188:38",
+      "name": "mergeHeaderContainers",
+      "kind": "ArrowFunction",
+      "jsTokens": 72,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:198:1",
+      "name": "newHookValue",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 114,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:207:68",
+      "name": "<callback value.every>",
+      "kind": "ArrowFunction",
+      "jsTokens": 6,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:215:27",
+      "name": "mergeHooks",
+      "kind": "ArrowFunction",
+      "jsTokens": 90,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:235:28",
+      "name": "resolveItemMarkers",
+      "kind": "ArrowFunction",
+      "jsTokens": 76,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:253:31",
+      "name": "resolveReplaceMarkers",
+      "kind": "ArrowFunction",
+      "jsTokens": 75,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:263:22",
+      "name": "resolveItem",
+      "kind": "ArrowFunction",
+      "jsTokens": 15,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:270:32",
+      "name": "appendSearchParameters",
+      "kind": "ArrowFunction",
+      "jsTokens": 352,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:335:30",
+      "name": "getRootOptionEntries",
+      "kind": "ArrowFunction",
+      "jsTokens": 66,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:339:21",
+      "name": "<callback entries.some>",
+      "kind": "ArrowFunction",
+      "jsTokens": 9,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:348:27",
+      "name": "deepMergeInternal",
+      "kind": "ArrowFunction",
+      "jsTokens": 761,
+      "property": null
+    },
+    {
+      "id": "source/utils/merge.ts:498:26",
+      "name": "deepMerge",
+      "kind": "ArrowFunction",
+      "jsTokens": 12,
+      "property": null
+    },
+    {
+      "id": "source/utils/normalize.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 127,
+      "property": null
+    },
+    {
+      "id": "source/utils/normalize.ts:6:39",
+      "name": "normalizeRequestMethod",
+      "kind": "ArrowFunction",
+      "jsTokens": 22,
+      "property": "options"
+    },
+    {
+      "id": "source/utils/normalize.ts:14:37",
+      "name": "normalizeRetryMethod",
+      "kind": "ArrowFunction",
+      "jsTokens": 22,
+      "property": "options"
+    },
+    {
+      "id": "source/utils/normalize.ts:26:9",
+      "name": "delay",
+      "kind": "ArrowFunction",
+      "jsTokens": 15,
+      "property": null
+    },
+    {
+      "id": "source/utils/normalize.ts:31:38",
+      "name": "normalizeRetryOptions",
+      "kind": "ArrowFunction",
+      "jsTokens": 362,
+      "property": null
+    },
+    {
+      "id": "source/utils/normalize.ts:42:54",
+      "name": "<callback Object.entries(retry).filter>",
+      "kind": "ArrowFunction",
+      "jsTokens": 10,
+      "property": "options"
+    },
+    {
+      "id": "source/utils/normalize.ts:58:15",
+      "name": "<anonymous>",
+      "kind": "ArrowFunction",
+      "jsTokens": 8,
+      "property": "options"
+    },
+    {
+      "id": "source/utils/normalize.ts:62:33",
+      "name": "<callback normalizedRetry[key].some>",
+      "kind": "ArrowFunction",
+      "jsTokens": 7,
+      "property": "options"
+    },
+    {
+      "id": "source/utils/normalize.ts:89:56",
+      "name": "<callback normalizedRetry.methods.map>",
+      "kind": "ArrowFunction",
+      "jsTokens": 6,
+      "property": "options"
+    },
+    {
+      "id": "source/utils/options.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 27,
+      "property": null
+    },
+    {
+      "id": "source/utils/options.ts:5:35",
+      "name": "findUnknownOptions",
+      "kind": "ArrowFunction",
+      "jsTokens": 84,
+      "property": "options"
+    },
+    {
+      "id": "source/utils/options.ts:32:36",
+      "name": "hasSearchParameters",
+      "kind": "ArrowFunction",
+      "jsTokens": 122,
+      "property": "options"
+    },
+    {
+      "id": "source/utils/timeout.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 15,
+      "property": null
+    },
+    {
+      "id": "source/utils/timeout.ts:11:1",
+      "name": "timeout",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 42,
+      "property": "Timeout"
+    },
+    {
+      "id": "source/utils/timeout.ts:21:28",
+      "name": "<callback Promise>",
+      "kind": "ArrowFunction",
+      "jsTokens": 41,
+      "property": "Timeout"
+    },
+    {
+      "id": "source/utils/timeout.ts:22:27",
+      "name": "<callback setTimeout>",
+      "kind": "ArrowFunction",
+      "jsTokens": 24,
+      "property": "Timeout"
+    },
+    {
+      "id": "source/utils/timeout.ts:33:30",
+      "name": "<callback fetch(request, init).then>",
+      "kind": "ArrowFunction",
+      "jsTokens": 22,
+      "property": "Timeout"
+    },
+    {
+      "id": "source/utils/type-guards.ts#module",
+      "name": "<module>",
+      "kind": "module",
+      "jsTokens": 40,
+      "property": null
+    },
+    {
+      "id": "source/utils/type-guards.ts:9:21",
+      "name": "isErrorType",
+      "kind": "ArrowFunction",
+      "jsTokens": 24,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/type-guards.ts:36:1",
+      "name": "isKyError",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 15,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/type-guards.ts:59:1",
+      "name": "isHTTPError",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 16,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/type-guards.ts:81:1",
+      "name": "isNetworkError",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 16,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/type-guards.ts:103:1",
+      "name": "isTimeoutError",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 16,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/type-guards.ts:130:1",
+      "name": "isForceRetryError",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 16,
+      "property": "Observation order"
+    },
+    {
+      "id": "source/utils/type-guards.ts:153:1",
+      "name": "isResponseSizeError",
+      "kind": "FunctionDeclaration",
+      "jsTokens": 16,
+      "property": "Observation order"
+    }
+  ]
+}

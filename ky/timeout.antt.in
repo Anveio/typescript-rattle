@@ -1,0 +1,139 @@
+-- Ky timeout(), its Promise executor, timer and fetch fulfillment callbacks.
+-- One transition covers a task plus the Promise reactions and finally
+-- cleanup that run before the next timer task. See timeout.mjs for scope.
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} a b = Path A a b
+
+pub data Bit : Type 0 where
+  on : Bit
+  off : Bit
+
+pub data Outcome : Type 0 where
+  pending : Outcome
+  fulfilled : Outcome
+  rejected : Outcome
+  timeout_error : Outcome
+
+-- Four independent fields: timer armed, timedOut, fetch unsettled, result.
+pub data Machine : Type 0 where
+  state : Bit → Bit → Bit → Outcome → Machine
+
+-- Notification attempts after the underlying timer or fetch is no longer
+-- active are ignored. Independent notification attempts may repeat.
+pub data Event : Type 0 where
+  fire : Event
+  reply : Event
+  fail : Event
+
+-- Visible actions record attempts. In particular a second invocation of a
+-- Promise resolver is observable here even when it cannot change the result.
+pub data Action : Type 0 where
+  silent : Action
+  resolve : Action
+  reject : Action
+  optional_abort_and_timeout : Action
+  timeout_only : Action
+  cancel : Action
+  cancel_and_resolve : Action
+
+-- CONFIG
+
+-- Host Promise rule. The first settlement wins, and finally runs exactly
+-- once on the newly settled promise before another timer task can dispatch.
+abbrev settle : Bit → Bit → Bit → Outcome → Outcome → Machine
+settle alarm late active pending result = state (cleanup alarm) late active result
+settle alarm late active fulfilled result = state alarm late active fulfilled
+settle alarm late active rejected result = state alarm late active rejected
+settle alarm late active timeout_error result = state alarm late active timeout_error
+
+-- No settlement is attempted for a bare return after dropping a response.
+abbrev send : Bit → Bit → Outcome → Bit → Machine × Action
+send alarm late outcome on = (settle alarm late off outcome fulfilled, resolve)
+send alarm late outcome off = (state alarm late off outcome, silent)
+
+abbrev success : Bit → Bit → Outcome → Bit → Bit → Machine × Action
+success alarm late outcome off attempt = send alarm late outcome attempt
+success alarm late outcome on off = (state alarm late off outcome, cancel)
+success alarm late outcome on on = (settle alarm late off outcome fulfilled, cancel_and_resolve)
+
+abbrev step : Machine → Event → Machine × Action
+step (state off late active result) fire = (state off late active result, silent)
+step (state on late active result) fire = (settle off set_timeout active result timeout_error, timer_action)
+step (state alarm late off result) reply = (state alarm late off result, silent)
+step (state alarm late on result) reply = success alarm late result (cancel_call late) (resolve_call late)
+step (state alarm late off result) fail = (state alarm late off result, silent)
+step (state alarm late on result) fail = (settle alarm late off result rejected, reject)
+
+-- Independent reference policy. No timeout can abort the next attempt after
+-- success, failure, or a synchronous throw. Only the first late response
+-- calls cancelBody. A late rejection reaches reject but cannot replace the
+-- existing TimeoutError. No late response calls resolve.
+pub data Phase : Type 0 where
+  racing : Phase
+  won : Phase
+  lost : Phase
+  late_wait : Phase
+  late_done : Phase
+
+abbrev encode : Phase → Machine
+encode racing = state on off on pending
+encode won = state off off off fulfilled
+encode lost = state off off off rejected
+encode late_wait = state off on on timeout_error
+encode late_done = state off on off timeout_error
+
+abbrev policy : Phase → Event → Phase × Action
+policy racing fire = (late_wait, optional_abort_and_timeout)
+policy racing reply = (won, resolve)
+policy racing fail = (lost, reject)
+policy won e = (won, silent)
+policy lost e = (lost, silent)
+policy late_wait fire = (late_wait, silent)
+policy late_wait reply = (late_done, cancel)
+policy late_wait fail = (late_done, reject)
+policy late_done e = (late_done, silent)
+
+pub data Schedule : Type 0 where
+  done : Schedule
+  next : Event → Schedule → Schedule
+
+pub data Trace : Type 0 where
+  final : Machine → Trace
+  emit : Action → Trace → Trace
+
+abbrev run : Machine → Schedule → Trace
+run m done = final m
+run m (next e es) = emit (step m e).1 (run (step m e).0 es)
+
+abbrev expected : Phase → Schedule → Trace
+expected p done = final (encode p)
+expected p (next e es) = emit (policy p e).1 (expected (policy p e).0 es)
+
+-- Induction compares the observable action at every step and all four
+-- machine fields at the end of every possible finite schedule.
+pub simulation : (p : Phase) (es : Schedule) → run (encode p) es ≡ expected p es
+simulation p done = λ i. final (encode p)
+simulation racing (next fire es) = λ i. emit optional_abort_and_timeout (simulation late_wait es i)
+simulation racing (next reply es) = λ i. emit resolve (simulation won es i)
+simulation racing (next fail es) = λ i. emit reject (simulation lost es i)
+simulation won (next fire es) = λ i. emit silent (simulation won es i)
+simulation won (next reply es) = λ i. emit silent (simulation won es i)
+simulation won (next fail es) = λ i. emit silent (simulation won es i)
+simulation lost (next fire es) = λ i. emit silent (simulation lost es i)
+simulation lost (next reply es) = λ i. emit silent (simulation lost es i)
+simulation lost (next fail es) = λ i. emit silent (simulation lost es i)
+simulation late_wait (next fire es) = λ i. emit silent (simulation late_wait es i)
+simulation late_wait (next reply es) = λ i. emit cancel (simulation late_done es i)
+simulation late_wait (next fail es) = λ i. emit reject (simulation late_done es i)
+simulation late_done (next fire es) = λ i. emit silent (simulation late_done es i)
+simulation late_done (next reply es) = λ i. emit silent (simulation late_done es i)
+simulation late_done (next fail es) = λ i. emit silent (simulation late_done es i)
+
+pub started : (es : Schedule) → run (state on initial_late on pending) es ≡ expected racing es
+started es = simulation racing es
+
+-- When options.fetch throws synchronously, the executor rejects before a
+-- timer task can run. There is no outstanding fetch in this case.
+pub threw : (es : Schedule) → run (settle on initial_late off pending rejected) es ≡ expected lost es
+threw es = simulation lost es

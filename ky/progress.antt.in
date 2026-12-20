@@ -1,0 +1,78 @@
+-- Model an arbitrary finite stream ending in one flush. The ratio class
+-- for each cumulative prefix is supplied by the host after JS division.
+from Prim.Native.Nat use ℕ, ◌+◌
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} a b = Path A a b
+
+pub data Ratio : Type 0 where
+  below : Ratio
+  exactly : Ratio
+  above : Ratio
+
+pub data Chunk : Type 0 where
+  chunk : ℕ → ℕ → Ratio → Chunk
+  empty : Chunk
+
+abbrev size : Chunk → ℕ
+size (chunk id bytes ratio) = bytes
+size empty = 0
+
+abbrev fraction : Chunk → Ratio
+fraction (chunk id bytes ratio) = ratio
+fraction empty = below
+
+pub data Input : Type 0 where
+  nil : Input
+  cons : Chunk → Input → Input
+
+pub data Trace : Type 0 where
+  done : Trace
+  enqueue : Chunk → Trace → Trace
+  progress : Chunk → ℕ → Ratio → Trace → Trace
+
+pub data Buffer : Type 0 where
+  vacant : Buffer
+  hold : Chunk → Buffer
+
+abbrev last : Buffer → Chunk
+last vacant = empty
+last (hold x) = x
+
+-- CONFIG
+
+abbrev finish : ℕ → Chunk → Trace
+finish n x = progress x (n + final_bytes x) final_percent done
+
+abbrev run : Buffer → ℕ → Input → Trace
+run b n nil = finish n (last b)
+run vacant n (cons x xs) = output x (run (save x) n xs)
+run (hold p) n (cons x xs) = output x
+  (progress (reported p x) (n + add_bytes p x) (cap (fraction p))
+    (run (save x) (n + add_bytes p x) xs))
+
+-- The reference pairs each input with its successor instead of maintaining
+-- a previousChunk slot. A successor means one more enqueue before reporting.
+abbrev adjacent : Chunk → ℕ → Input → Trace
+adjacent p n nil = progress p (n + size p) exactly done
+adjacent p n (cons x xs) = enqueue x
+  (progress p (n + size p) below (adjacent x (n + size p) xs))
+
+abbrev expected : Input → Trace
+expected nil = progress empty (0 + size empty) exactly done
+expected (cons x xs) = enqueue x (adjacent x 0 xs)
+
+pub never_early : (r : Ratio) → cap r ≡ below
+never_early below = λ i. below
+never_early exactly = λ i. below
+never_early above = λ i. below
+
+pub pipeline : (xs : Input) (p : Chunk) (n : ℕ) → run (hold p) n xs ≡ adjacent p n xs
+pipeline nil p n = λ i. progress p (n + size p) exactly done
+pipeline (cons x xs) p n = λ i. enqueue x
+  (progress p (n + size p) (never_early (fraction p) i)
+    (pipeline xs x (n + size p) i))
+
+pub whole_stream : (xs : Input) → run vacant initial xs ≡ expected xs
+whole_stream nil = λ i. progress empty (0 + size empty) exactly done
+whole_stream (cons x xs) = λ i. enqueue x (pipeline xs x 0 i)

@@ -1,0 +1,199 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌*◌, ◌<◌, ◌≤◌
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} a b = Path A a b
+
+abbrev ticks : ℕ → ℕ → ℕ
+ticks d t = -- GAP
+
+-- Exact natural subtraction clamps negative results at zero. For a rounded
+-- host subtraction use d and t as the positive and negative components
+-- of the observed difference. Monotonicity then requires ordered samples.
+pub drops : (deadline early late : ℕ) → early ≤ late → ticks deadline late ≤ ticks deadline early
+drops deadline early late h = omega
+pub timeout : (d n : ℕ) → d ≤ n → ticks d n ≡ 0
+timeout d n h = omega
+
+pub available : (d n : ℕ) → n < d → (0 < ticks d n) × ((ticks d n + n) ≡ d)
+available d n h = omega
+
+pub data Order : Type 0 where
+  below : Order
+  same : Order
+  above : Order
+abbrev sorted : Order → ℕ → ℕ → Type 0
+sorted below x y = x < y
+sorted same x y = x ≡ y
+sorted above x y = y < x
+
+abbrev smaller : Order → ℕ → ℕ → ℕ
+-- MIN
+
+-- o is the host comparison of remaining total and attempt cap.
+pub bounded : (o : Order) (x y : ℕ) → sorted o x y → (smaller o x y ≤ x) × (smaller o x y ≤ y)
+bounded below x y h = omega
+bounded same x y h = omega
+bounded above x y h = omega
+
+pub smaller_monotone : (a b : Order) (r s cap : ℕ) → sorted a r cap → sorted b s cap → s ≤ r → smaller b s cap ≤ smaller a r cap
+smaller_monotone below below r s cap h j k = omega
+smaller_monotone below same r s cap h j k = omega
+smaller_monotone below above r s cap h j k = omega
+smaller_monotone same below r s cap h j k = omega
+smaller_monotone same same r s cap h j k = omega
+smaller_monotone same above r s cap h j k = omega
+smaller_monotone above below r s cap h j k = omega
+smaller_monotone above same r s cap h j k = omega
+smaller_monotone above above r s cap h j k = omega
+
+-- Positive n represents n+1 ticks. All finite non-negative binary64
+-- numbers admit a common positive tick scale. We identify signed zeros.
+pub data Budget : Type 0 where
+  drained : Budget
+  positive : ℕ → Budget
+  unlimited : Budget
+
+pub data Observation : Type 0 where
+  past : ℕ → Observation
+  due : Observation
+  ahead : ℕ → Observation
+  forever : Observation
+
+-- REMAINING
+
+pub no_deadline : remaining forever ≡ unlimited
+no_deadline = λ i. unlimited
+pub at_deadline : remaining due ≡ drained
+at_deadline = λ i. drained
+pub after_deadline : (n : ℕ) → remaining (past n) ≡ drained
+after_deadline n = λ i. drained
+pub before_deadline : (n : ℕ) → remaining (ahead n) ≡ positive n
+before_deadline n = λ i. positive n
+
+-- The clock observation splits a finite signed difference into positive
+-- and negative parts. Project only finite cases when comparing ticks.
+abbrev amount : Budget → ℕ
+amount drained = 0
+amount (positive n) = n + 1
+amount unlimited = 0
+
+pub past_ticks : (n : ℕ) → amount (remaining (past n)) ≡ ticks 0 (n + 1)
+past_ticks n = omega
+pub due_ticks : amount (remaining due) ≡ ticks 0 0
+due_ticks = omega
+pub future_ticks : (n : ℕ) → amount (remaining (ahead n)) ≡ ticks (n + 1) 0
+future_ticks n = omega
+
+pub data Attempt : Type 0 where
+  disabled : Attempt
+  enabled : ℕ → Attempt
+
+pub data Wait : Type 0 where
+  fail_now : Wait
+  omit_timer : Wait
+  timer : ℕ → Wait
+
+-- EFFECTIVE
+
+pub expired_attempt : (a : Attempt) (o : Order) → effective a drained o ≡ fail_now
+expired_attempt a o = λ i. fail_now
+pub both_disabled : (o : Order) → effective disabled unlimited o ≡ omit_timer
+both_disabled o = λ i. omit_timer
+pub only_attempt : (n : ℕ) (o : Order) → effective (enabled n) unlimited o ≡ timer n
+only_attempt n o = λ i. timer n
+pub only_total : (n : ℕ) (o : Order) → effective disabled (positive n) o ≡ timer (n + 1)
+only_total n o = λ i. timer (n + 1)
+pub both_active : (n m : ℕ) (o : Order) → effective (enabled m) (positive n) o ≡ timer (smaller o (n + 1) m)
+both_active n m o = λ i. timer (smaller o (n + 1) m)
+pub zero_attempt : (n : ℕ) → effective (enabled 0) (positive n) above ≡ timer 0
+zero_attempt n = λ i. timer 0
+
+pub data Origin : Type 0 where
+  total : Origin
+  attempt : Origin
+
+pub data Read : Type 0 where
+  expired : Read
+  unbounded_read : Read
+  read_for : ℕ → Origin → Read
+
+abbrev read_min : Order → ℕ → ℕ → ℕ
+read_min below x y = x
+read_min same x y = x
+read_min above x y = y
+
+abbrev read_max : Order → ℕ → ℕ → ℕ
+read_max below x y = y
+read_max same x y = x
+read_max above x y = x
+
+-- READ PLAN
+
+pub same_cap_formula : (o : Order) (x y : ℕ) → read_min o x y ≡ smaller o x y
+same_cap_formula below x y = λ i. x
+same_cap_formula same x y = λ i. x
+same_cap_formula above x y = λ i. y
+
+pub default_body : (scale : ℕ) → body_cap scale disabled ≡ 10000 * scale
+default_body scale = omega
+pub explicit_body : (scale n : ℕ) → body_cap scale (enabled n) ≡ n
+explicit_body scale n = λ i. n
+
+pub expired_read : (scale : ℕ) (a : Attempt) (o : Order) → body scale a drained o ≡ expired
+expired_read scale a o = λ i. expired
+pub uncapped_read : (scale : ℕ) (a : Attempt) (o : Order) → body scale a unlimited o ≡ read_for (body_cap scale a) attempt
+uncapped_read scale a o = λ i. read_for (body_cap scale a) attempt
+pub total_first : (scale n : ℕ) (a : Attempt) → body scale a (positive n) below ≡ read_for (n + 1) total
+total_first scale n a = λ i. read_for (n + 1) total
+pub tie_is_total : (scale n : ℕ) (a : Attempt) → body scale a (positive n) same ≡ read_for (n + 1) total
+tie_is_total scale n a = λ i. read_for (n + 1) total
+pub attempt_first : (scale n : ℕ) (a : Attempt) → body scale a (positive n) above ≡ read_for (body_cap scale a) attempt
+attempt_first scale n a = λ i. read_for (body_cap scale a) attempt
+
+pub data Guard : Type 0 where
+  proceed : Guard
+  raise_timeout : Guard
+  read_clock : Guard → Guard
+
+-- GUARDS
+
+pub no_extra_read : (b : Budget) → error_guard total b ≡ raise_timeout
+no_extra_read b = λ i. raise_timeout
+pub recheck : (b : Budget) → error_guard attempt b ≡ read_clock (guard b)
+recheck b = λ i. read_clock (guard b)
+pub exhausted : guard drained ≡ raise_timeout
+exhausted = λ i. raise_timeout
+pub time_left : (n : ℕ) → guard (positive n) ≡ proceed
+time_left n = λ i. proceed
+pub no_limit : guard unlimited ≡ proceed
+no_limit = λ i. proceed
+
+-- Validation observes categories of JS inputs. For finite values the
+-- order compares the value with the exact maxSafeTimeout in milliseconds.
+pub data Input : Type 0 where
+  off : Input
+  invalid : Input
+  numeric : Order → Input
+  infinity : Input
+
+pub data Validation : Type 0 where
+  ok : Validation
+  type_error : Validation
+  range_error : Validation
+
+-- VALIDATE
+
+pub cap_value : maximum ≡ 2147483647
+cap_value = omega
+pub accepts_off : validate off ≡ ok
+accepts_off = λ i. ok
+pub rejects_invalid : validate invalid ≡ type_error
+rejects_invalid = λ i. type_error
+pub accepts_small : validate (numeric below) ≡ ok
+accepts_small = λ i. ok
+pub accepts_limit : validate (numeric same) ≡ ok
+accepts_limit = λ i. ok
+pub rejects_large : validate (numeric above) ≡ range_error
+rejects_large = λ i. range_error
+pub rejects_infinity : validate infinity ≡ range_error
+rejects_infinity = λ i. range_error

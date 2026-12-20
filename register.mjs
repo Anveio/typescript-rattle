@@ -1,6 +1,6 @@
-// Runtime companion for Node. Evaluate only the parsed integer expressions.
+// Runtime companion for Bun and Node. Evaluate only parsed integer expressions.
 // No Rattle source is evaluated as JavaScript.
-import {registerHooks} from "node:module";
+import Module from "node:module";
 import {readFileSync} from "node:fs";
 import {readModule} from "./mapper/interface.mjs";
 
@@ -9,6 +9,10 @@ const MAX = 4294967295n;
 function value(expr, env, checked) {
   if (expr.type === "num") return BigInt(expr.value);
   if (expr.type === "var") return env.get(expr.name);
+  if (expr.type === "if") {
+    const branch = holds(expr.condition, env, checked) ? expr.yes : expr.no;
+    return value(branch, env, checked);
+  }
   const a = value(expr.left, env, checked);
   const b = value(expr.right, env, checked);
   let result;
@@ -22,12 +26,23 @@ function value(expr, env, checked) {
   return result;
 }
 
+function holds(clause, env, checked) {
+  const a = value(clause.left, env, checked);
+  const b = value(clause.right, env, checked);
+  switch (clause.op) {
+    case "<": return a < b;
+    case "≤": return a <= b;
+    case ">": return a > b;
+    case "≥": return a >= b;
+    case "≡": return a === b;
+    default: throw new Error("Unsupported comparison");
+  }
+}
+
 function enforce(clauses, env, kind) {
   for (const clause of clauses) {
-    const a = value(clause.left, env, false);
-    const b = value(clause.right, env, false);
-    const holds = {"<": a < b, "≤": a <= b, ">": a > b, "≥": a >= b, "≡": a === b};
-    if (holds[clause.op] !== true) throw new RangeError(kind + " { " + clause.text + " }");
+    if (clause.when?.some(guard => !holds(guard, env, false))) continue;
+    if (!holds(clause, env, false)) throw new RangeError(kind + " { " + clause.text + " }");
   }
 }
 
@@ -54,15 +69,27 @@ export function bind(fn) {
   }));
 }
 
-registerHooks({
-  load(url, context, next) {
-    if (!url.startsWith("file:") || !new URL(url).pathname.endsWith(".rt")) return next(url, context);
-    const functions = readModule(readFileSync(new URL(url), "utf8"));
-    const lines = ["import { bind } from " + JSON.stringify(import.meta.url) + ";"];
-    for (const [i, fn] of functions.entries()) {
-      lines.push("const f" + i + " = bind(" + JSON.stringify(fn) + ");",
-        "export { f" + i + " as " + JSON.stringify(fn.name) + " };");
+if (typeof Bun !== "undefined") {
+  Bun.plugin({
+    name: "typescript-rattle",
+    setup(build) {
+      build.onLoad({ filter: /\.rt$/, namespace: "file" }, ({ path }) => {
+        const functions = readModule(readFileSync(path, "utf8"));
+        return { loader: "object", exports: Object.fromEntries(functions.map(fn => [fn.name, bind(fn)])) };
+      });
     }
-    return {format:"module", shortCircuit:true, source:lines.join("\n")};
-  }
-});
+  });
+} else {
+  Module.registerHooks({
+    load(url, context, next) {
+      if (!url.startsWith("file:") || !new URL(url).pathname.endsWith(".rt")) return next(url, context);
+      const functions = readModule(readFileSync(new URL(url), "utf8"));
+      const lines = ["import { bind } from " + JSON.stringify(import.meta.url) + ";"];
+      for (const [i, fn] of functions.entries()) {
+        lines.push("const f" + i + " = bind(" + JSON.stringify(fn) + ");",
+          "export { f" + i + " as " + JSON.stringify(fn.name) + " };");
+      }
+      return {format:"module", shortCircuit:true, source:lines.join("\n")};
+    }
+  });
+}

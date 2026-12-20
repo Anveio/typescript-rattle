@@ -1,0 +1,4 @@
+# Share package scripts with npm. Bun handles the node shebangs and mapper
+# subprocess when commands run through Bun, even on hosts with Node installed.
+[run]
+bun = true

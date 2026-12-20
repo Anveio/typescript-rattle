@@ -129,14 +129,47 @@ export function readModule(source) {
     expect(kind);
     inClause = true;
     expect("{");
-    const left = expression(names, kind);
-    const op = token.text;
-    if (!comparisons.has(op)) fail(token.start, "Expected <, ≤, >, ≥ or ≡ in a contract");
-    expect(op);
-    const right = expression(names, kind);
+    function comparison() {
+      const left = expression(names, kind);
+      const op = token.text;
+      if (!comparisons.has(op)) fail(token.start, "Expected <, ≤, >, ≥ or ≡ in a contract");
+      expect(op);
+      const right = expression(names, kind);
+      return {left,op,right,text:show(left)+" "+op+" "+show(right)};
+    }
+    const when = [];
+    let goal = comparison();
+    while (kind === "ensures" && take("→")) {
+      if (when.length === 16) fail(start,"Too many implications");
+      when.push(goal);
+      goal = comparison();
+    }
     inClause = false;
     expect("}");
-    return { left, op, right, text: show(left) + " " + op + " " + show(right), start };
+    return {...goal,when,text:[...when,goal].map(c=>c.text).join(" → "),start};
+  }
+
+  // Only a tail-position conditional, with an atomic test on each side.
+  // Conditions themselves cannot perform unchecked arithmetic.
+  function block(names, budget) {
+    expect("{");
+    let result;
+    const start = token.start;
+    if (take("if")) {
+      if (--budget.remaining < 0) fail(start,"Too many branches");
+      const left = expression(names,"requires");
+      const op = token.text;
+      if (!take("<") && !take(">")) fail(token.start,"Expected < or > in an if condition");
+      const right = expression(names,"requires");
+      const yes = block(names,budget);
+      expect("else");
+      const no = block(names,budget);
+      result = {type:"if",condition:{left,op,right},yes,no,start};
+    } else {
+      result = expression(names,"body");
+    }
+    expect("}");
+    return result;
   }
 
   const functions = [];
@@ -163,9 +196,7 @@ export function readModule(source) {
       const clauses = token.text === "requires" ? requires : ensures;
       clauses.push(clause(names));
     }
-    expect("{");
-    const body = expression(names, "body");
-    expect("}");
+    const body = block(names,{remaining:32});
     functions.push({ ...fn, params, requires, ensures, body, total });
   }
   if (!functions.length) fail(token.start, "Expected at least one public u32 function");

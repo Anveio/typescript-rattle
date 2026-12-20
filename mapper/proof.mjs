@@ -73,12 +73,34 @@ function theorem(fn, index) {
     return proposition(expr(c.left),expr(c.right),c.op);
   }
   const hypotheses = [...names.map(n => n + " ≤ " + maximum), ...fn.requires.map(comparison)];
-  const result = expr(fn.body,true);
-  vars.set("result",result);
-  if (!goals.length) goals.push(result + " ≤ " + maximum);
-  goals.push(...fn.ensures.map(comparison));
-  const name = "obligation" + index;
-  const conclusion = goals.map(g => "(" + g + ")").join(" × ");
+  const pieces = [];
+  function obligation(assumptions,claims) {
+    const name = "obligation" + index + (pieces.length ? "part"+pieces.length : "");
+    const conclusion = claims.map(g=>"("+g+")").join(" × ");
+    pieces.push("\npub " + name + " : (" + names.join(" ") + " : ℕ) → " +
+      assumptions.join(" → ") + " → " + conclusion + "\n" +
+      [name,...names,...assumptions.map((_,i) => "h"+i)].join(" ") + " = omega\n");
+  }
+  function visit(node,path) {
+    if (node.type === "if") {
+      const c = node.condition;
+      visit(node.yes,[...path,comparison(c)]);
+      visit(node.no,[...path,comparison({...c,op:c.op==="<"?"≥":"≤"})]);
+      return;
+    }
+    goals.length = 0;
+    const result = expr(node,true);
+    vars.set("result",result);
+    if (!goals.length) goals.push(result + " ≤ " + maximum);
+    goals.push(...fn.ensures.filter(c=>!c.when.length).map(comparison));
+    // Check all operations *before* adding any conditional postcondition
+    // hypotheses. An impossible guard must never hide an overflow.
+    obligation(path,goals);
+    for (const c of fn.ensures) if (c.when.length) {
+      obligation([...path,...c.when.map(comparison)],[comparison(c)]);
+    }
+  }
+  visit(fn.body,hypotheses);
   // A dependent tuple certifies that the exact hypotheses of the theorem
   // have at least one solution. AnTT rechecks the proposed inputs itself.
   const witness = "witness" + index;
@@ -86,9 +108,7 @@ function theorem(fn, index) {
   const domain = hypotheses.map(h => "(" + h + ")").join(" × ");
   return "\npub " + witness + " : " + binders + " × (" + domain + ")\n" +
     witness + " = (" + assignment.join(", ") + ", omega)\n" +
-    "\npub " + name + " : (" + names.join(" ") + " : ℕ) → " +
-    hypotheses.join(" → ") + " → " + conclusion + "\n" +
-    [name,...names,...hypotheses.map((_,i) => "h"+i)].join(" ") + " = omega\n";
+    pieces.join("");
 }
 
 export function prove(source) {

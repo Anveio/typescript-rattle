@@ -1,0 +1,124 @@
+-- A word is a sequence of UTF-16 code units. The selectors CR, LF and
+-- double quote have dedicated constructors. plain n carries any other code
+-- unit unchanged, including isolated surrogates. No length bound is needed.
+from Prim.Native.Nat use ℕ
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} a b = Path A a b
+
+pub data Word : Type 0 where
+  end : Word
+  cr : Word → Word
+  lf : Word → Word
+  quote : Word → Word
+  plain : ℕ → Word → Word
+
+pub data Flag : Type 0 where
+  good : Flag
+  bad : Flag
+
+abbrev omit_breaks : Word → Word
+omit_breaks end = end
+omit_breaks (cr xs) = omit_breaks xs
+omit_breaks (lf xs) = omit_breaks xs
+omit_breaks (quote xs) = quote (omit_breaks xs)
+omit_breaks (plain n xs) = plain n (omit_breaks xs)
+
+abbrev all_crlf : Word → Flag
+all_crlf end = good
+all_crlf (cr end) = bad
+all_crlf (cr (cr xs)) = bad
+all_crlf (cr (quote xs)) = bad
+all_crlf (cr (plain n xs)) = bad
+all_crlf (cr (lf xs)) = all_crlf xs
+all_crlf (lf xs) = bad
+all_crlf (quote xs) = all_crlf xs
+all_crlf (plain n xs) = all_crlf xs
+
+pub data State : Type 0 where
+  start : State
+  after_cr : State
+
+-- NORMALIZER
+
+abbrev normalized : Word → Word
+normalized xs = scan start xs
+
+pub one_break : normalized (cr (lf end)) ≡ cr (lf end)
+one_break = λ i. cr (lf end)
+
+pub breaks_are_crlf : (s : State) (xs : Word) → all_crlf (scan s xs) ≡ good
+breaks_are_crlf s end = λ i. good
+breaks_are_crlf s (cr xs) = breaks_are_crlf after_cr xs
+breaks_are_crlf start (lf xs) = breaks_are_crlf start xs
+breaks_are_crlf after_cr (lf xs) = breaks_are_crlf start xs
+breaks_are_crlf s (quote xs) = breaks_are_crlf start xs
+breaks_are_crlf s (plain n xs) = breaks_are_crlf start xs
+
+pub payload_preserved : (s : State) (xs : Word) → omit_breaks (scan s xs) ≡ omit_breaks xs
+payload_preserved s end = λ i. end
+payload_preserved s (cr xs) = payload_preserved after_cr xs
+payload_preserved start (lf xs) = payload_preserved start xs
+payload_preserved after_cr (lf xs) = payload_preserved start xs
+payload_preserved s (quote xs) = λ i. quote (payload_preserved start xs i)
+payload_preserved s (plain n xs) = λ i. plain n (payload_preserved start xs i)
+
+pub idempotent : (s : State) (xs : Word) → normalized (scan s xs) ≡ scan s xs
+idempotent s end = λ i. end
+idempotent s (cr xs) = λ i. cr (lf (idempotent after_cr xs i))
+idempotent start (lf xs) = λ i. cr (lf (idempotent start xs i))
+idempotent after_cr (lf xs) = idempotent start xs
+idempotent s (quote xs) = λ i. quote (idempotent start xs i)
+idempotent s (plain n xs) = λ i. plain n (idempotent start xs i)
+
+-- Collapse CRLF to one logical LF, while keeping adjacent isolated CRs
+-- and LFs. Equality of this view preserves line positions, including empty lines.
+abbrev logical : State → Word → Word
+logical s end = end
+logical s (cr xs) = lf (logical after_cr xs)
+logical start (lf xs) = lf (logical start xs)
+logical after_cr (lf xs) = logical start xs
+logical s (quote xs) = quote (logical start xs)
+logical s (plain n xs) = plain n (logical start xs)
+
+pub same_lines : (s : State) (xs : Word) → logical start (scan s xs) ≡ logical s xs
+same_lines s end = λ i. end
+same_lines s (cr xs) = λ i. lf (same_lines after_cr xs i)
+same_lines start (lf xs) = λ i. lf (same_lines start xs i)
+same_lines after_cr (lf xs) = same_lines start xs
+same_lines s (quote xs) = λ i. quote (same_lines start xs i)
+same_lines s (plain n xs) = λ i. plain n (same_lines start xs i)
+
+-- Expected one-pass encoding: %0A, %0D and %22. Ordinary code units pass through.
+abbrev encode : Word → Word
+encode end = end
+encode (cr xs) = plain 37 (plain 48 (plain 68 (encode xs)))
+encode (lf xs) = plain 37 (plain 48 (plain 65 (encode xs)))
+encode (quote xs) = plain 37 (plain 50 (plain 50 (encode xs)))
+encode (plain n xs) = plain n (encode xs)
+
+abbrev no_delimiters : Word → Flag
+no_delimiters end = good
+no_delimiters (cr xs) = bad
+no_delimiters (lf xs) = bad
+no_delimiters (quote xs) = bad
+no_delimiters (plain n xs) = no_delimiters xs
+
+-- ESCAPER
+
+abbrev escaped : Word → Word
+escaped xs = stage3 (stage2 (stage1 xs))
+
+pub exact_encoding : (xs : Word) → escaped xs ≡ encode xs
+exact_encoding end = λ i. end
+exact_encoding (cr xs) = λ i. plain 37 (plain 48 (plain 68 (exact_encoding xs i)))
+exact_encoding (lf xs) = λ i. plain 37 (plain 48 (plain 65 (exact_encoding xs i)))
+exact_encoding (quote xs) = λ i. plain 37 (plain 50 (plain 50 (exact_encoding xs i)))
+exact_encoding (plain n xs) = λ i. plain n (exact_encoding xs i)
+
+pub no_raw_delimiters : (xs : Word) → no_delimiters (escaped xs) ≡ good
+no_raw_delimiters end = λ i. good
+no_raw_delimiters (cr xs) = no_raw_delimiters xs
+no_raw_delimiters (lf xs) = no_raw_delimiters xs
+no_raw_delimiters (quote xs) = no_raw_delimiters xs
+no_raw_delimiters (plain n xs) = no_raw_delimiters xs

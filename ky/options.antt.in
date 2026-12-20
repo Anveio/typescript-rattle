@@ -1,0 +1,175 @@
+from Prim.Native.Nat use ℕ
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} a b = Path A a b
+
+pub data Flag : Type 0 where
+  yes : Flag
+  no : Flag
+
+abbrev negate : Flag → Flag
+negate yes = no
+negate no = yes
+
+abbrev both : Flag → Flag → Flag
+both yes b = b
+both no b = no
+
+abbrev either : Flag → Flag → Flag
+either yes b = yes
+either no b = b
+
+-- Input enumerates own enumerable string keys, with Request and Ky
+-- registry membership bits. k and v are opaque key and value identities.
+-- The output is the ordered sequence of own data-property definitions,
+-- including writable, enumerable and configurable flags in that order.
+pub data Entries : Type 0 where
+  done : Entries
+  entry : Flag → Flag → ℕ → ℕ → Entries → Entries
+
+pub data Definitions : Type 0 where
+  empty : Definitions
+  define : ℕ → ℕ → Flag → Flag → Flag → Definitions → Definitions
+
+-- FORWARD SOURCE
+
+abbrev expected_options : Entries → Definitions
+expected_options done = empty
+expected_options (entry yes b k v xs) = expected_options xs
+expected_options (entry no yes k v xs) = expected_options xs
+expected_options (entry no no k v xs) = define k v yes yes yes (expected_options xs)
+
+pub exact_forwarding : (xs : Entries) → forward xs ≡ expected_options xs
+exact_forwarding done = λ i. empty
+exact_forwarding (entry yes yes k v xs) = exact_forwarding xs
+exact_forwarding (entry yes no k v xs) = exact_forwarding xs
+exact_forwarding (entry no yes k v xs) = exact_forwarding xs
+exact_forwarding (entry no no k v xs) = λ i. define k v yes yes yes (exact_forwarding xs i)
+
+-- Host tests have true, false, and thrown outcomes. Equality of these
+-- decision trees checks observation order and short circuit behavior.
+pub data Outcome : Type 0 where
+  accept : Outcome
+  reject : Outcome
+  type_error : Outcome
+  propagated : Outcome
+
+pub data Test : Type 0 where
+  is_undefined : Test
+  is_null : Test
+  is_array : Test
+  is_url : Test
+  is_record : Test
+  is_string : Test
+  array_count : Test
+  url_count : Test
+  deleted_count : Test
+  key_count : Test
+  trimmed_count : Test
+  untrimmed_count : Test
+  truthy : Test
+
+pub data Decision : Type 0 where
+  stop : Outcome → Decision
+  ask : Test → Decision → Decision → Decision → Decision
+
+abbrev observe : Test → Decision → Decision → Decision
+observe t a b = ask t a b (stop propagated)
+
+abbrev check : Test → Decision
+check t = observe t (stop accept) (stop reject)
+
+abbrev or_else : Test → Decision → Decision
+or_else t other = observe t (stop accept) other
+
+abbrev and_then : Test → Decision → Decision
+and_then t other = observe t other (stop reject)
+
+-- SEARCH SOURCE
+
+abbrev parameter_policy : Decision
+parameter_policy =
+  observe is_undefined (stop reject)
+  (observe is_null (stop type_error)
+  (observe is_array (check array_count)
+  (observe is_url (observe url_count (stop accept) (check deleted_count))
+  (observe is_record (check key_count)
+  (observe is_string (check trimmed_count) (check truthy))))))
+
+pub parameter_trace : search ≡ parameter_policy
+parameter_trace = λ i. parameter_policy
+
+-- The host supplies the lowercase membership class. Original, lowercase
+-- and uppercase string identities are independent arbitrary parameters.
+pub data Method : Type 0 where
+  m_get : Method
+  m_post : Method
+  m_put : Method
+  m_patch : Method
+  m_head : Method
+  m_delete : Method
+  m_query : Method
+  m_options : Method
+  m_trace : Method
+  custom : Method
+
+abbrev choose : Flag → ℕ → ℕ → ℕ
+choose yes t f = t
+choose no t f = f
+
+-- METHOD SOURCE
+
+pub request_case : (m : Method) (s l u : ℕ) → request m s l u ≡ request_expected m s u
+-- REQUEST CASES
+
+pub retry_case : (m : Method) (s l u : ℕ) → retry m s l u ≡ retry_expected m s l
+-- RETRY CASES
+
+pub retry_map : (m : Method) (s l u : ℕ) → mapped m s l u ≡ retry_expected m s l
+retry_map m s l u = retry_case m s l u
+
+-- Entry destructuring observes the value at position 1 of an ordinary
+-- Object.entries pair. A validator may accept, reject, or throw.
+pub data Value : Type 0 where
+  missing : Value
+  text : Value
+  other : Value
+
+abbrev absent : Value → Flag
+absent missing = yes
+absent text = no
+absent other = no
+
+abbrev string_test : Value → Flag
+string_test missing = no
+string_test text = yes
+string_test other = no
+
+abbrev opposite : Outcome → Outcome
+opposite accept = reject
+opposite reject = accept
+opposite type_error = type_error
+opposite propagated = propagated
+
+-- CALLBACK SOURCE
+
+pub filter_missing : include_entry missing ≡ no
+filter_missing = λ i. no
+pub filter_text : include_entry text ≡ yes
+filter_text = λ i. yes
+pub filter_other : include_entry other ≡ yes
+filter_other = λ i. yes
+pub reject_missing : valid_method missing ≡ no
+reject_missing = λ i. no
+pub accept_string : valid_method text ≡ yes
+accept_string = λ i. yes
+pub reject_non_string : valid_method other ≡ no
+reject_non_string = λ i. no
+pub validation_pass : invalid accept ≡ reject
+validation_pass = λ i. reject
+pub validation_failure : invalid reject ≡ accept
+validation_failure = λ i. accept
+pub validation_throw : invalid propagated ≡ propagated
+validation_throw = λ i. propagated
+pub validation_type_error : invalid type_error ≡ type_error
+validation_type_error = λ i. type_error

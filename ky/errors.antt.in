@@ -1,0 +1,159 @@
+-- Error constructors on normally returning, ordinary host inputs.
+-- Identity tokens are arbitrary naturals. Repeated tokens allow aliasing.
+-- Each Word is a sequence of UTF-16 units. The printed representation of
+-- a numeric limit is supplied by the host, independently of its identity.
+from Prim.Native.Nat use ℕ
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} a b = Path A a b
+
+pub data Word : Type 0 where
+  empty : Word
+  char : ℕ → Word → Word
+
+abbrev cat : Word → Word → Word
+cat empty y = y
+cat (char c xs) y = char c (cat xs y)
+
+pub data Mark : Type 0 where
+  marked : Mark
+  unmarked : Mark
+
+pub data Options : Type 0 where
+  absent : Options
+  forwarded : ℕ → Options
+
+-- Preserve the exact ordered writes, including which argument is stored.
+pub data Key : Type 0 where
+  request_key : Key
+  response_key : Key
+  options_key : Key
+  issues_key : Key
+  limit_key : Key
+  value_key : Key
+
+pub data Writes : Type 0 where
+  done : Writes
+  put : Key → ℕ → Writes → Writes
+
+pub data Output : Type 0 where
+  built : Mark → Word → Word → Options → Writes → Output
+
+-- Host Response.status has a numeric value. Zero is falsy but must print.
+pub data Code : Type 0 where
+  code_zero : Code
+  code_positive : Word → Code
+
+abbrev show_code : Code → Word
+show_code code_zero = [[0]]
+show_code (code_positive w) = w
+
+pub data Title : Type 0 where
+  no_title : Title
+  title : Word → Title
+
+abbrev show_title : Title → Word
+show_title no_title = empty
+show_title (title w) = w
+
+-- Represent trim followed by its truthiness test as a host observation.
+-- The policy below must use the correct trim input for EVERY such function.
+pub data Trimmed : Type 0 where
+  blank : Trimmed
+  nonblank : Word → Trimmed
+
+abbrev http_policy : Trimmed → Word
+http_policy blank = [[an unknown error]]
+http_policy (nonblank w) = cat [[status code ]] w
+
+-- NonError.wrap preserves identity when isError accepts. Allocation is
+-- represented by its constructor call with the original payload.
+pub data Verdict : Type 0 where
+  accept : Verdict
+  reject : Verdict
+  raises : Verdict
+
+pub data Wrapped : Type 0 where
+  same : ℕ → Wrapped
+  construct : ℕ → Wrapped
+  propagate : ℕ → Wrapped
+
+-- Stable message observations only. A trapped property access enters catch.
+pub data MessageSource : Type 0 where
+  direct : Word → MessageSource
+  property : Word → MessageSource
+  other : MessageSource
+  trapped : MessageSource
+
+-- EXTRACTED
+
+pub ky_getter : ky_marker ≡ marked
+ky_getter = λ i. marked
+
+abbrev req_tail : Word → Word → Word
+req_tail m u = cat m (cat [[ ]] u)
+
+pub timeout_preserved : (r : ℕ) (m u : Word) →
+  timeout_ctor r m u ≡ built marked [[TimeoutError]]
+    (cat [[Request timed out: ]] (req_tail m u)) absent (put request_key r done)
+timeout_preserved r m u = λ i. timeout_ctor r m u
+
+pub network_preserved : (r o : ℕ) (m u : Word) →
+  network_ctor r o m u ≡ built marked [[NetworkError]]
+    (cat [[Request failed due to a network error: ]] (req_tail m u))
+    (forwarded o) (put request_key r done)
+network_preserved r o m u = λ i. network_ctor r o m u
+
+pub limit_preserved : (r n : ℕ) (d m u : Word) →
+  limit_ctor r n d m u ≡ built marked [[ResponseSizeError]]
+    (cat [[Response body exceeded ]] (cat d (cat [[ bytes: ]] (req_tail m u))))
+    absent (put request_key r (put limit_key n done))
+limit_preserved r n d m u = λ i. limit_ctor r n d m u
+
+pub schema_preserved : (issues : ℕ) →
+  schema_ctor issues ≡ built unmarked [[SchemaValidationError]]
+    [[Response schema validation failed]] absent (put issues_key issues done)
+schema_preserved issues = λ i. schema_ctor issues
+
+pub keep_http_status : (c : Code) → printed_code c ≡ show_code c
+keep_http_status code_zero = λ i. [[0]]
+keep_http_status (code_positive w) = λ i. w
+
+pub keep_http_title : (t : Title) → selected_title t ≡ show_title t
+keep_http_title no_title = λ i. empty
+keep_http_title (title w) = λ i. w
+
+pub keep_http_reason : (x : Trimmed) → selected_reason x ≡ http_policy x
+keep_http_reason blank = λ i. [[an unknown error]]
+keep_http_reason (nonblank w) = λ i. cat [[status code ]] w
+
+abbrev expected_http : ℕ → ℕ → ℕ → Word → Word → Word → Output
+expected_http s r o m u reason =
+  built marked [[HTTPError]]
+    (cat [[Request failed with ]] (cat reason (cat [[: ]] (req_tail m u))))
+    absent (put response_key s (put request_key r (put options_key o done)))
+
+pub http_preserved : (s r o : ℕ) (m u : Word) (c : Code) (t : Title) (trim : Word → Trimmed) →
+  http_ctor s r o m u c t trim ≡
+    expected_http s r o m u (http_policy (trim (cat (show_code c) (cat [[ ]] (show_title t)))))
+http_preserved s r o m u c t trim = λ i.
+  expected_http s r o m u (keep_http_reason (trim (cat (keep_http_status c i) (cat [[ ]] (keep_http_title t i)))) i)
+
+pub wrap_identity : (v e : ℕ) → wrap v e accept ≡ same v
+wrap_identity v e = λ i. same v
+pub wrap_payload : (v e : ℕ) → wrap v e reject ≡ construct v
+wrap_payload v e = λ i. construct v
+pub wrap_exception : (v e : ℕ) → wrap v e raises ≡ propagate e
+wrap_exception v e = λ i. propagate e
+
+abbrev expected_nonerror : ℕ → Word → Output
+expected_nonerror v w = built unmarked [[NonError]] w absent (put value_key v done)
+
+pub direct_message : (v : ℕ) (w : Word) → nonerror_ctor v (direct w) ≡ expected_nonerror v w
+direct_message v w = λ i. expected_nonerror v w
+pub property_message : (v : ℕ) (w : Word) → nonerror_ctor v (property w) ≡ expected_nonerror v w
+property_message v w = λ i. expected_nonerror v w
+pub default_message : (v : ℕ) → nonerror_ctor v other ≡ expected_nonerror v [[Non-error value was thrown]]
+default_message v = λ i. nonerror_ctor v other
+pub trapped_message : (v : ℕ) → nonerror_ctor v trapped ≡ expected_nonerror v [[Non-error value was thrown]]
+trapped_message v = λ i. nonerror_ctor v trapped

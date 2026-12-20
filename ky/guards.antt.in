@@ -1,0 +1,148 @@
+-- The pure guards only observe a finite partition. Prim covers non-null,
+-- non-number primitives including undefined, string, boolean, bigint and symbol.
+-- HTMLDDA has its own constructor despite typeof document.all being "undefined".
+-- Arrays and objects include proxies that successfully unwrap to those categories.
+-- Revoked includes a non-callable proxy chain reaching a revoked proxy.
+-- Callable proxies, revoked or not, have typeof "function".
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} a b = Path A a b
+
+pub data Value : Type 0 where
+  nil : Value
+  prim : Value
+  html_dda : Value
+  callable : Value
+  ordinary : Value
+  array : Value
+  revoked : Value
+  nan : Value
+  neg_inf : Value
+  negative : Value
+  neg_zero : Value
+  pos_zero : Value
+  positive : Value
+  pos_inf : Value
+
+pub data Result : Type 0 where
+  accept : Result
+  reject : Result
+  raised : Result
+  coercion : Result
+
+abbrev both : Result → Result → Result
+both accept y = y
+both reject y = reject
+both raised y = raised
+both coercion y = coercion
+
+abbrev negate : Result → Result
+negate accept = reject
+negate reject = accept
+negate raised = raised
+negate coercion = coercion
+
+-- VALUE PRIMITIVES
+
+-- PURE SOURCE
+
+-- VALUE SPEC
+
+-- For effectful tests, compare the entire decision tree including which
+-- observations are requested, their order, and short-circuit behavior.
+-- The 'ask' children are the true, false and thrown outcomes in that order.
+-- The observation itself, including possible effects, is outside the model.
+pub data Brand : Type 0 where
+  js_error : Brand
+  request : Brand
+  response : Brand
+  http : Brand
+  network : Brand
+  timeout : Brand
+  force_retry : Brand
+  response_size : Brand
+
+pub data Event : Type 0 where
+  instance : Brand → Event
+  string_tag : Brand → Event
+  marker_true : Event
+  marker_false : Event
+  same_name : Brand → Event
+
+pub data Decision : Type 0 where
+  stop : Result → Decision
+  ask : Event → Decision → Decision → Decision → Decision
+  nonnull : Decision → Decision → Decision
+
+abbrev check : Event → Decision
+check action = ask action (stop accept) (stop reject) (stop raised)
+
+abbrev is_present : Decision
+is_present = nonnull (stop accept) (stop reject)
+
+abbrev and_then : Decision → Decision → Decision
+and_then (stop accept) b = b
+and_then (stop reject) b = stop reject
+and_then (stop raised) b = stop raised
+and_then (stop coercion) b = stop coercion
+and_then (nonnull t f) b = nonnull (and_then t b) (and_then f b)
+and_then (ask e t f x) b = ask e (and_then t b) (and_then f b) (and_then x b)
+
+abbrev or_else : Decision → Decision → Decision
+or_else (stop accept) b = stop accept
+or_else (stop reject) b = b
+or_else (stop raised) b = stop raised
+or_else (stop coercion) b = stop coercion
+or_else (nonnull t f) b = nonnull (or_else t b) (or_else f b)
+or_else (ask e t f x) b = ask e (or_else t b) (or_else f b) (or_else x b)
+
+-- OBSERVATION SOURCE
+
+-- Independent expected decisions. An accepted instanceof test skips all
+-- further reads. On a miss, brand and marker checks may themselves throw.
+abbrev tag_policy : Brand → Decision
+tag_policy b = ask (instance b) (stop accept)
+  (ask (string_tag b) (stop accept) (stop reject) (stop raised)) (stop raised)
+
+abbrev marker_policy : Decision
+marker_policy = nonnull
+  (ask marker_true (stop accept) (stop reject) (stop raised)) (stop reject)
+
+abbrev ky_policy : Brand → Decision
+ky_policy b = ask (instance b) (stop accept)
+  (nonnull
+    (ask marker_true
+      (ask (same_name b) (stop accept) (stop reject) (stop raised))
+      (stop reject) (stop raised))
+    (stop reject))
+  (stop raised)
+
+pub error_trace : isError ≡ tag_policy js_error
+error_trace = λ i. tag_policy js_error
+
+pub request_trace : isRequest ≡ tag_policy request
+request_trace = λ i. tag_policy request
+
+pub response_trace : isResponse ≡ tag_policy response
+response_trace = λ i. tag_policy response
+
+pub marker_trace : isKyError ≡ marker_policy
+marker_trace = λ i. marker_policy
+
+pub error_type_trace : (b : Brand) → isErrorType b ≡ ky_policy b
+error_type_trace b = λ i. ky_policy b
+
+pub http_trace : isHTTPError ≡ ky_policy http
+http_trace = λ i. ky_policy http
+
+pub network_trace : isNetworkError ≡ ky_policy network
+network_trace = λ i. ky_policy network
+
+pub timeout_trace : isTimeoutError ≡ ky_policy timeout
+timeout_trace = λ i. ky_policy timeout
+
+pub force_trace : isForceRetryError ≡ ky_policy force_retry
+force_trace = λ i. ky_policy force_retry
+
+pub size_trace : isResponseSizeError ≡ ky_policy response_size
+size_trace = λ i. ky_policy response_size
