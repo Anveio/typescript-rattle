@@ -1,0 +1,13 @@
+{
+  "name": "rattle-mapper-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit --runExternalCode",
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "local-rt-mapper": "file:mapper"
+  }
+}

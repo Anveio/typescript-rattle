@@ -1,0 +1,11 @@
+{
+  "name": "local-rt-mapper",
+  "version": "0.0.1",
+  "private": true,
+  "typescript": {
+    "contentMapper": {
+      "exec": ["node", "index.mjs"],
+      "extensions": [".rt"]
+    }
+  }
+}
