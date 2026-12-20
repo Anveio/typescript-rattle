@@ -1,5 +1,7 @@
 # How much does it cost to add one proof?
 
+For actual Ky source, see the [production proof costs and retry policy trial](../ky/README.md#what-did-the-agent-work-cost). The measurements below use Node on a separate small module. Run the current project with [Bun](../README.md).
+
 We tested a choice an agent faces when adding verification to an existing TypeScript program. Should it move only the function that needs a guarantee into Rattle, or port the whole module?
 
 In this small experiment, getting one function checked took **61% fewer generated tokens** and **39% less agent time**. The complete port cost 2.55 times as many generated tokens for eight times as many functions. Which one is worth doing depends on how much of the program needs a proof.
@@ -51,11 +53,11 @@ After the agent trials, the same runner checked all four byte-distinct submissio
 From the [repo root](../README.md), install dependencies and build AnTT or set `ANTT` to an absolute path. These commands recheck the submitted solutions and regenerate the charts using the historical measurements. They make no agent calls.
 
 ```sh
-node bench/replay.mjs
-node bench/charts.mjs
+bun bench/replay.mjs
+bun bench/charts.mjs
 ```
 
-To collect new measurements, run `node bench/prepare.mjs` in a clean checkout and assign each `bench/run/kNN` directory to a fresh agent. Give it only the following prompt with the directory substituted. Filesystem isolation in the pilot was by instruction.
+To collect new measurements, run `bun bench/prepare.mjs` in a clean checkout and assign each `bench/run/kNN` directory to a fresh agent. Give it only the following prompt with the directory substituted. Filesystem isolation in the pilot was by instruction.
 
 > Independent coding trial. In <directory> read TASK.md and complete it. Work only in that directory, use no web, memory or other directories, and do not inspect the checker implementation. Report success or failure and attempt count.
 

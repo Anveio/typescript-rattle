@@ -1,4 +1,6 @@
-# A 1% to 100% migration test on two TypeScript projects
+# Synthetic compatibility stress test
+
+For the Bun-first production-only measurement, [use the Ky case study](../ky/README.md). This earlier Node-only stress test intentionally uses generated arithmetic probes.
 
 The mapper passed every step on Ky and ts-pattern. **The percentage measures a fixed panel of 100 functions inside each fixture.** It contains one extracted production calculation and 99 generated arithmetic functions. We have no whole-repository proof percentage for either project.
 

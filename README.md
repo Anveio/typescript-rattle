@@ -1,9 +1,18 @@
-# TypeScript × Rattle
+# Incremental TypeScript to Rattle migration
 
-[![Native Rattle](https://github.com/Anveio/typescript-rattle/actions/workflows/native.yml/badge.svg)](https://github.com/Anveio/typescript-rattle/actions/workflows/native.yml)
 [![Mapper proofs](https://github.com/Anveio/typescript-rattle/actions/workflows/mapper.yml/badge.svg)](https://github.com/Anveio/typescript-rattle/actions/workflows/mapper.yml)
+[![Native Rattle](https://github.com/Anveio/typescript-rattle/actions/workflows/native.yml/badge.svg)](https://github.com/Anveio/typescript-rattle/actions/workflows/native.yml)
 
-Import a `.rt` file from TypeScript. Catch invalid literal arguments with `tsc` and use [AnTT](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt) to prove arithmetic bounds and postconditions at build time.
+Move one function to [Rattle](https://github.com/anthropics/rattle) and keep its callers in TypeScript. This open-source TypeScript 7.1 content mapper checks literal arguments at compile time. Bun runs the function and checks dynamic inputs. AnTT can prove its arithmetic contracts at build time.
+
+[Migration guide](docs/typescript-to-rattle-migration.md) · [Ky production case study](ky/README.md) · [Agent instructions](AGENTS.md) · [Benchmark data](bench/README.md)
+
+```ts
+import { frame_count } from "./cuts.rt";
+
+frame_count(2, 32);  // 30
+frame_count(32, 2);  // Type error. Requires first < end.
+```
 
 ```rust
 // src/cuts.rt
@@ -16,41 +25,40 @@ pub fn frame_count(first: u32, end: u32) -> u32
 }
 ```
 
-```ts
-import { frame_count } from "./cuts.rt";
+## Try it with Bun
 
-frame_count(2, 32);  // 30
-frame_count(32, 2);  // TypeScript error. Requires first < end.
-```
-
-## Try it
-
-Use Node 26 and npm. Only enable external compiler code in a trusted project.
+Tested on Bun 1.5.0 and TypeScript 7.1.2. Only allow external compiler code from trusted projects.
 
 ```sh
 git clone https://github.com/Anveio/typescript-rattle.git
 cd typescript-rattle
-npm ci --ignore-scripts
-npm run check
-npm run demo
-npm test
+bun install --frozen-lockfile --ignore-scripts
+bun run check
+bun run demo
+bun test bun.test.mjs
 ```
 
-Change the call to `frame_count(2, 2)`. The compiler rejects the empty interval. Change only the contract to `first ≤ end` and the same call passes.
+Change a call to `frame_count(2, 2)`. The compiler rejects the empty interval. Now change the contract to `first ≤ end` and the same call passes.
 
 ## Prove the implementation
 
 ```sh
-npm run setup:antt   # one-time build using Git, rustup and a native toolchain
-npm run verify       # type-check, then prove the .rt files under src/
-npm run test:proof
+bun run setup:antt  # once, with Git, rustup and a native build toolchain
+bun run verify
+bun run test:mapper
+bun run test:ky
 ```
 
-Try replacing `end - first` with `end - first - 1`. The signature still type-checks. AnTT rejects the postcondition. Inspect the generated proofs in `.rattle-proofs/`. To see failures directly in `tsc` for mapped files, run `RATTLE_PROVE=1 npm run check`. Set `ANTT` to an existing checker executable to skip setup.
+If you already built [AnTT](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt), set `ANTT` to the executable's absolute path. Try replacing `end - first` with `end - first - 1`. The signature still type-checks. `RATTLE_PROVE=1 bun run check` rejects the implementation. Inspect the generated proofs in `.rattle-proofs/` after `bun run verify`.
 
-## Use in another TypeScript project
+## Add Rattle to an existing TypeScript project
 
-Install from GitHub with `npm install github:Anveio/typescript-rattle`. With TypeScript 7.1.2, add this top-level property to `tsconfig.json`.
+```sh
+bun add github:Anveio/typescript-rattle
+bun add --dev --exact typescript@7.1.2
+```
+
+Add this top-level property to `tsconfig.json`.
 
 ```json
 {
@@ -58,30 +66,14 @@ Install from GitHub with `npm install github:Anveio/typescript-rattle`. With Typ
 }
 ```
 
-Run `npx tsc --noEmit --runExternalCode` and `node --import typescript-rattle/register src/example.ts`. For proofs, point `ANTT` at the built executable and set `RATTLE_PROVE=1` when running `tsc`.
+Run `bun --bun run tsc --noEmit --runExternalCode` and `bun --preload typescript-rattle/register src/example.ts`. [Follow the full migration guide](docs/typescript-to-rattle-migration.md) for proofs, CI, and Node compatibility.
 
-## Scope
+## What can I verify?
 
-This experimental [content mapper](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html) supports public `u32` functions with straight-line `+`, `-` and `*` expressions. It recognizes comparisons of arguments and constants in `requires` and arithmetic comparisons in `ensures`. Unsupported syntax produces a diagnostic.
+The adapter supports public `u32` functions, `+`, `-`, `*`, tail-position `if` / `else`, bounded inputs and conditional postconditions. Unsupported syntax produces a diagnostic. Bun and Node interpret the supported expressions using exact integers. The [native Linux workflow](.github/workflows/native.yml) separately verifies trusted Rattle modules with a pinned [community compiler build](https://github.com/anthropics/rattle/issues/13).
 
-TypeScript checks literal calls. The Node hook interprets the parsed arithmetic with exact integers and checks dynamic inputs, intermediate bounds and postconditions. AnTT checks a concrete witness that the preconditions can be satisfied, then checks the translated arithmetic for all valid inputs. The rest of the TypeScript program is outside the proof.
+* [Ky on TypeScript 7.1](ky/README.md) shows a working migration of retry-header decisions and checks additional properties against Ky's original TypeScript. Substantial parts of the HTTP client remain unverified.
+* [Mapper proofs](formal/README.md) cover the decimal comparison model and both directions of the comparison translations. Another 1,187 TypeScript assertions exercise real compiler behavior. The parser, source translation, correspondence with the models and JavaScript runtime remain trusted.
+* [Timing and token experiments](bench/README.md) measured 9.3–10.1× faster invalid-call feedback than warm native proof builds in two runs. Native builds also verify the implementation. The eight-function benchmark measures different migration scopes. It cannot predict the cost of rewriting Ky.
 
-## What checks the mapper?
-
-`npm run test:mapper` [proves the decimal comparison model and checks both directions of the mapper’s comparison translations](formal/README.md). It also runs 1,187 assertions through TypeScript. The parser, the correspondence between the model and the type aliases, and the Node runtime remain trusted.
-
-`npm run test:fixtures` [replays 200 configurations on Ky and ts-pattern](dogfood/README.md) using TypeScript 7.1.2. Each project passed every step from 1% to 100% of a **100-function test panel**. Each panel includes one production calculation and 99 generated helpers. Most of each upstream project stays in TypeScript outside the proof.
-
-## Native Rattle on GitHub Actions
-
-The [Linux workflow](.github/workflows/native.yml) runs Rattle’s own compiler with proofs enabled. It [verified](https://github.com/Anveio/typescript-rattle/actions/runs/50617233897) the imported example, a [branching function](native/distance.rt) outside the mapper grammar, both production helpers and all 99 generated functions. It also rejected a deliberately false postcondition. Native verification can cover code the TypeScript mapper cannot yet expose.
-
-The workflow uses a pinned, unofficial compiler build with a [checksum reported by independent builders](https://github.com/anthropics/rattle/issues/13). See [AGENTS.md](AGENTS.md#native-verification) to use a local source build. The Node hook still executes the JavaScript interpreter.
-
-## How much agent work does a smaller port save?
-
-The mapper rejected invalid literal calls **9.3–10.1× faster** than a warm native proof build in the [first Linux run](https://github.com/Anveio/typescript-rattle/actions/runs/50615823064) and [a repeat](https://github.com/Anveio/typescript-rattle/actions/runs/50617233897). That measures call feedback. The native build also verifies the implementation.
-
-We asked five agents to migrate one function and five to port all eight functions of a small TypeScript module. The one-function change used **61% fewer generated tokens** and **6.5% fewer total tokens**. It also left seven functions outside the proof. [Charts, source, timings and reproduction instructions](bench/README.md).
-
-[Extending the mapper](AGENTS.md) · [Rattle guide](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md) · [MIT license](LICENSE)
+[Extend the mapper](AGENTS.md) · [Rattle language guide](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md) · [MIT license](LICENSE)

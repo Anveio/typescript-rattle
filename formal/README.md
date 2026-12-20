@@ -1,6 +1,6 @@
 # Which parts of the mapper have proofs?
 
-`npm run test:mapper` checks the algorithm that orders numeric literals, the comparison rules used to translate contracts, and the input witnesses. It also runs the real TypeScript 7.1.2 compiler on the mapper's type aliases. Run `npm ci --ignore-scripts` and `npm run setup:antt` once or set `ANTT` to the checker executable.
+`bun run test:mapper` checks the algorithm that orders numeric literals, the comparison rules used to translate contracts, and the input witnesses. It also runs the real TypeScript 7.1.2 compiler on the mapper's type aliases. Run `bun install --frozen-lockfile --ignore-scripts` and `bun run setup:antt` once or set `ANTT` to the checker executable.
 
 ## 1. Does the literal checker order the numbers correctly?
 
@@ -25,7 +25,7 @@ In proof mode every accepted function has two obligations. AnTT checks a concret
 
 ## How to audit the checks
 
-* Inspect `.rattle-proofs/ordering/src/Lib.antt` after running `npm run test:mapper`. It contains the full generated model, tables, policy cases and translation theorems. Inspect `.rattle-proofs/` after `npm run prove` for the example input witness and universal proof.
+* Inspect `.rattle-proofs/ordering/src/Lib.antt` after running `bun run test:mapper`. It contains the full generated model, tables, policy cases and translation theorems. Inspect `.rattle-proofs/` after `bun run prove` for the example input witness and universal proof.
 * [Proof mutations](check.mjs) must fail at specific goals. They remove a digit, admit equality under `<`, change the maximum, weaken a strict bound and strengthen a non-strict predicate. [Witness tests](../scripts/test-witness.mjs) corrupt three proposed assignments.
 * [Compiler tests](../scripts/test-comparator.mjs) check 1,187 assertions against the real TypeScript aliases. Each of five mutated files must fail at the intended assertion. These tests cover unions, non-integers and boundaries in addition to the single-decimal theorem.
 
