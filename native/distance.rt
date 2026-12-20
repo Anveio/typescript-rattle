@@ -1,0 +1,6 @@
+// A native-only example. The TypeScript mapper does not parse branches.
+#[total]
+pub fn distance(a: u32, b: u32) -> u32
+{
+    if a < b { b - a } else { a - b }
+}
