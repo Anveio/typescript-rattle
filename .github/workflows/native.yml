@@ -10,6 +10,8 @@ on:
       - 'scripts/native.mjs'
       - 'bench/solutions/**'
       - 'bench/feedback.mjs'
+      - 'dogfood/*.rt'
+      - 'dogfood/panel.mjs'
 permissions:
   contents: read
 jobs:
@@ -48,6 +50,11 @@ jobs:
         run: node scripts/native.mjs src/cuts.rt
       - name: Prove native code outside the mapper grammar
         run: node scripts/native.mjs native/distance.rt
+      - name: Prove both production helpers and all 99 generated functions
+        run: |
+          node dogfood/panel.mjs > "$RUNNER_TEMP/panel.rt"
+          test "$(grep -c '^pub fn ' "$RUNNER_TEMP/panel.rt")" = 99
+          node scripts/native.mjs dogfood/boundary.rt dogfood/handler.rt "$RUNNER_TEMP/panel.rt"
       - name: Require rejection of a false postcondition
         shell: bash
         run: |

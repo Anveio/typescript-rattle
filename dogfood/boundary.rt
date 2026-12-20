@@ -1,0 +1,7 @@
+#[total]
+pub fn part_boundary(size: u32) -> u32
+    requires { size ≤ 4294967291 }
+    ensures { result ≡ size + 4 }
+{
+    size + 4
+}

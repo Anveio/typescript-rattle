@@ -1,0 +1,8 @@
+#[total]
+pub fn handler_index(count: u32) -> u32
+    requires { 0 < count }
+    ensures { result + 1 ≡ count }
+    ensures { result < count }
+{
+    count - 1
+}
