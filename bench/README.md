@@ -36,6 +36,16 @@ The [local checker](check.mjs) compares each signature and contract with the [su
 
 The [CSV](runs.csv) records final task duration and usage counters for each agent session. Total tokens include cached input once. Uncached input plus output subtracts the cached input. The totals include the agent environment and tool responses, which explains the large input counts. Median total tokens fell only 1.7%. Usage is sensitive to caching and one short input history in the smaller group. The timed work includes local checking and excludes preparation, installing dependencies, integration wiring, native CI, evaluation and writing this report. Seconds are summed across sessions. Neither token counts nor wall time measure CPU or monetary cost.
 
+## Where the 10× difference appeared
+
+On one [public GitHub Actions runner](https://github.com/Anveio/typescript-rattle/actions/runs/50615823064), a TypeScript call check rejected invalid literals in a median **170 ms**. Rebuilding and checking the same invalid calls through native Rattle took **1,719 ms**. That is **10.1× faster feedback** at the TypeScript call site. For valid calls the medians were 171 and 2,231.5 ms. Both paths agreed on all 11 measured edits.
+
+![Paired call feedback latencies](feedback.svg)
+
+The [timing harness](feedback.mjs) changes only the arguments of a call to `frame_count`, alternating tool order. We excluded a valid warm-up pair and the initial toolchain and library build. There were seven invalid and four valid edits. Each TypeScript measurement launches a fresh `tsc` process with the content mapper and proof mode off. Each native measurement invokes the same warmed Bazel workspace, with compiler proofs enabled. The commands do different work. The ratio describes how quickly an agent can learn whether the call is legal. It cannot establish a faster prover or a 10× saving in tokens. [Timing rows including warm-up](feedback.json).
+
+After the agent trials, the same runner checked all four byte-distinct submissions with native Rattle. The ten files include duplicate solutions. The earlier agent timing measurements exclude those independent native checks. [Workflow](../.github/workflows/native.yml) · [successful run](https://github.com/Anveio/typescript-rattle/actions/runs/50615823064)
+
 ## Reproduce
 
 From the [repo root](../README.md), install dependencies and build AnTT or set `ANTT` to an absolute path. These commands recheck the submitted solutions and regenerate the charts using the historical measurements. They make no agent calls.

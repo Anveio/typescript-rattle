@@ -73,6 +73,8 @@ The workflow uses a pinned, unofficial compiler build with a [checksum reported 
 
 ## How much agent work does a smaller port save?
 
+In [one Linux run](https://github.com/Anveio/typescript-rattle/actions/runs/50615823064), the mapper rejected invalid literal calls in **170 ms** versus **1,719 ms** for a native proof build. That is **10.1× faster call feedback**. The native build also verifies the implementation.
+
 We asked five agents to migrate one function and five to port all eight functions of a small TypeScript module. The one-function change used **61% fewer generated tokens** and **6.5% fewer total tokens**. It also left seven functions outside the proof. [Charts, source, timings and reproduction instructions](bench/README.md).
 
 [Extending the mapper](AGENTS.md) · [Rattle guide](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md) · [MIT license](LICENSE)
