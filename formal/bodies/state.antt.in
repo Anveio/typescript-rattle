@@ -1,0 +1,89 @@
+-- Opaque natural IDs distinguish object references and payloads. The
+-- scanner factory builds two new sticky regexps in order and returns a
+-- closure over their distinct handles, source and its private cursor.
+pub data Bit : Type 0 where
+  yes no : Bit
+pub data Pattern : Type 0 where
+  code contract : Pattern
+pub data Factory : Type 0 where
+  allocate : Pattern → ℕ → Pattern → ℕ → ℕ → ℕ → Factory
+abbrev setup : ℕ → ℕ → ℕ → Factory
+setup source first second = allocate $first first $second second source $initial
+pub createScanner : (s a b : ℕ) → setup s a b ≡ allocate code a contract b s 0
+createScanner s a b = λ i. allocate code a contract b s 0
+
+-- Preserve the complete concatenation tree, not just the output length.
+-- Name, canonical decimal and operator strings are opaque; common string
+-- flattening on both sides yields the same UTF-16 string.
+pub data Term : Type 0 where
+  named numeral : ℕ → Term
+  pair : Term → ℕ → Term → Term
+pub data Doc : Type 0 where
+  variable decimal op : ℕ → Doc
+  opening closing space : Doc
+  cat : Doc → Doc → Doc
+abbrev infixForm : Doc → ℕ → Doc → Doc
+infixForm a k b =
+  cat (cat (cat (cat (cat (cat opening a) space) (op k)) space) b) closing
+abbrev format : Term → Doc
+format (named n) = variable n
+format (numeral n) = decimal n
+format (pair l k r) = infixForm (format l) k (format r)
+abbrev print : Term → Doc
+print (named n) = $name
+print (numeral n) = $literal
+print (pair l k r) = $concat
+pub showTree : (t : Term) → print t ≡ format t
+showTree (named n) = λ i. variable n
+showTree (numeral n) = λ i. decimal n
+showTree (pair l k r) = λ i. infixForm (showTree l i) k (showTree r i)
+
+-- next() either throws or returns a fresh token, retaining its own state.
+-- An exception during evaluation of the RHS must leave the old token in
+-- the cell, with no subsequent return or assignment.
+pub data Scan : Type 0 where
+  got raised : ℕ → ℕ → Scan
+pub data Take : Type 0 where
+  skipped : Bit → ℕ → Take
+  advanced : Bit → Bit → ℕ → ℕ → Take
+  interrupted : Bit → ℕ → ℕ → ℕ → Take
+abbrev applyScan : Bit → Bit → ℕ → Scan → Take
+applyScan mode answer old (got fresh s) = advanced mode answer fresh s
+applyScan mode answer old (raised e s) = interrupted mode old e s
+abbrev take : Bit → Bit → ℕ → Scan → Take
+take yes mode old r = $match
+take no mode old r = $mismatch
+abbrev observed : Bit → Bit → ℕ → Scan → Take
+observed no mode old r = skipped no old
+observed yes mode old (got fresh s) = advanced mode yes fresh s
+observed yes mode old (raised e s) = interrupted mode old e s
+pub takeTrace : (equal mode : Bit) (old : ℕ) (r : Scan) →
+  take equal mode old r ≡ observed equal mode old r
+takeTrace no mode old r = λ i. skipped no old
+takeTrace yes mode old (got fresh s) = λ i. advanced mode yes fresh s
+takeTrace yes mode old (raised e s) = λ i. interrupted mode old e s
+
+-- Inputs are the observations of regexp.test, reserved.has and seen.has.
+-- The failure constructors store the message tag, location and original
+-- token. A fresh name is inserted before next(false), even on exception.
+pub data Write : Type 0 where
+  insert remove : Write
+pub data Declaration : Type 0 where
+  invalid : ℕ → ℕ → Declaration
+  duplicate : ℕ → ℕ → Declaration
+  succeeded : Write → ℕ → Bit → ℕ → ℕ → ℕ → ℕ → Declaration
+  errored : Write → ℕ → Bit → ℕ → ℕ → ℕ → ℕ → Declaration
+abbrev writeThenRead : Write → Bit → ℕ → ℕ → Scan → Declaration
+writeThenRead w mode n p (got fresh s) = succeeded w n mode fresh s n p
+writeThenRead w mode n p (raised e s) = errored w n mode n p e s
+abbrev declare : Bit → Bit → Bit → ℕ → ℕ → Scan → Declaration
+-- FLOW
+abbrev reference : Bit → Bit → Bit → ℕ → ℕ → Scan → Declaration
+reference no reserved seen n p r = invalid n p
+reference yes yes seen n p r = invalid n p
+reference yes no yes n p r = duplicate n p
+reference yes no no n p (got fresh s) = succeeded insert n no fresh s n p
+reference yes no no n p (raised e s) = errored insert n no n p e s
+pub declareTrace : (valid reserved seen : Bit) (n p : ℕ) (r : Scan) →
+  declare valid reserved seen n p r ≡ reference valid reserved seen n p r
+-- CASES

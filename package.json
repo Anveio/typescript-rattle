@@ -48,8 +48,8 @@
     "demo": "node --import ./register.mjs src/example.ts",
     "setup:antt": "sh scripts/setup-antt.sh",
     "prove": "node scripts/prove.mjs",
-    "verify": "tsc --noEmit --runExternalCode -p tsconfig.mapper.json && tsc --noEmit --runExternalCode && node scripts/prove.mjs",
-    "verify:native": "node scripts/native.mjs mapper/*.rt src/cuts.rt",
+    "verify": "bun scripts/node-entry.mjs --check && RATTLE_PROVE=1 tsc --noEmit --runExternalCode -p tsconfig.proofs.json && RATTLE_PROVE=1 tsc --noEmit --runExternalCode && node scripts/prove.mjs && bun formal/check.mjs && bun formal/self.mjs && bun formal/bodies/check.ts",
+    "verify:native": "node scripts/native.mjs mapper/*.rt src/cuts.rt && bash formal/native/verdict.sh",
     "test": "node test.mjs",
     "test:proof": "node test.mjs --proof",
     "test:mapper": "node formal/check.mjs && node scripts/test-comparator.mjs && node scripts/test-witness.mjs && node scripts/test-branches.mjs",
@@ -57,7 +57,8 @@
     "test:ky": "bun --preload ./register.mjs ky/check.mjs",
     "check:mapper": "tsc --noEmit --runExternalCode -p tsconfig.mapper.json",
     "build:node": "bun scripts/node-entry.mjs",
-    "test:self": "bun scripts/node-entry.mjs --check && bun formal/self.mjs && bun formal/dogfood.mjs && bun formal/protocol.mjs"
+    "test:self": "bun scripts/node-entry.mjs --check && bun formal/self.mjs && bun formal/dogfood.mjs && bun formal/protocol.mjs",
+    "verify:source": "bun scripts/node-entry.mjs --check && RATTLE_PROVE=1 tsc --noEmit --runExternalCode -p tsconfig.proofs.json && bun formal/bodies/check.ts"
   },
   "engines": {
     "node": ">=24.3"

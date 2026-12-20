@@ -1,0 +1,81 @@
+-- An abstract effect machine for a synchronous JS body. State includes the
+-- lexical store, heap, operand stack and arbitrary observations (e.g. a log).
+-- Primitive actions may finish normally or throw with an exception identity.
+-- Return and throw are different exits. Blocks are sequential, branches see
+-- the top stack value, and finally runs on every completed exit. Fuel counts
+-- completed bodies *per loop*, not machine instructions; quantification over
+-- every budget admits loops of arbitrary finite length without a termination
+-- assumption. Pending means execution was suspended before the next body.
+pub data Bit : Type 0 where
+  yes no : Bit
+pub data Test : Type 0 where
+  truth nullish undefinedOnly : Test
+pub data Result (S : Type 0) : Type 0 where
+  normal : S → Result S
+  raised returned : S → ℕ → Result S
+  pending : S → Result S
+
+abbrev Action : Type 0 → Type 0
+Action S = S → Result S
+abbrev next : {S : Type 0} → Result S → Action S → Result S
+next (normal s) k = k s
+next (raised s n) k = raised s n
+next (returned s n) k = returned s n
+next (pending s) k = pending s
+abbrev thenDo : {S : Type 0} → Action S → Action S → Action S
+thenDo f g s = next (f s) g
+abbrev decide : {S : Type 0} → Bit → Action S → Action S → Action S
+decide yes a b = a
+decide no a b = b
+abbrev select : {S : Type 0} → (Test → S → Bit) → Test → Action S → Action S → Action S
+select observe mode a b s = decide (observe mode s) a b s
+abbrev executeFinally : {S : Type 0} → Action S → Result S → Result S
+executeFinally cleanup (normal s) = cleanup s
+executeFinally cleanup (raised s ex) = next (cleanup s) (λ t. raised t ex)
+executeFinally cleanup (returned s v) = next (cleanup s) (λ t. returned t v)
+executeFinally cleanup (pending s) = pending s
+abbrev protect : {S : Type 0} → Action S → Action S → Action S
+protect f g s = executeFinally g (f s)
+
+-- A false guard still drops the value of the guard. Throwing guards and
+-- abrupt exits from the body bypass the next guard and the increment.
+abbrev repeat : {S : Type 0} → (Test → S → Bit) → Action S → ℕ → Action S → Action S → Action S
+repeat obs pop zero guard body =
+  thenDo guard (select obs truth (λ s. pending s) pop)
+repeat obs pop (suc n) guard body =
+  thenDo guard (select obs truth (thenDo pop (thenDo body (repeat obs pop n guard body))) pop)
+pub cleanupOverride : (S : Type 0) (f : Action S) (s t : S) (a b : ℕ) →
+  f s ≡ raised t b → executeFinally f (raised s a) ≡ raised t b
+cleanupOverride S f s t a b h = λ i. next (h i) (λ u. raised u a)
+pub cleanupPreserves : (S : Type 0) (f : Action S) (s t : S) (a : ℕ) →
+  f s ≡ normal t → executeFinally f (raised s a) ≡ raised t a
+cleanupPreserves S f s t a h = λ i. next (h i) (λ u. raised u a)
+pub afterThrow : (S : Type 0) (f g : Action S) (s t : S) (a : ℕ) →
+  f s ≡ raised t a → thenDo f g s ≡ raised t a
+afterThrow S f g s t a h = λ i. next (h i) g
+
+pub data Code : Type 0 where
+  skip : Code
+  perform : ℕ → Code
+  give abort : Code
+  followedBy : Code → Code → Code
+  choose : Test → Code → Code → Code
+  loop finallyDo : Code → Code → Code
+
+-- Instruction numbers form a joint lossless alphabet for the source and
+-- independent contract below, not digests. The host supplies a meaning for
+-- every opcode. Nothing assumes that two different requests are equivalent.
+abbrev run : {S : Type 0} → (ℕ → Action S) → (Test → S → Bit) → (S → ℕ) →
+  ℕ → Code → Action S
+run host obs top fuel skip = λ s. normal s
+run host obs top fuel (perform op) = host op
+run host obs top fuel give = λ s. returned s (top s)
+run host obs top fuel abort = λ s. raised s (top s)
+run host obs top fuel (followedBy a b) =
+  thenDo (run host obs top fuel a) (run host obs top fuel b)
+run host obs top fuel (choose mode a b) =
+  select obs mode (run host obs top fuel a) (run host obs top fuel b)
+run host obs top fuel (loop guard body) =
+  repeat obs (host 0) fuel (run host obs top fuel guard) (run host obs top fuel body)
+run host obs top fuel (finallyDo a b) =
+  protect (run host obs top fuel a) (run host obs top fuel b)

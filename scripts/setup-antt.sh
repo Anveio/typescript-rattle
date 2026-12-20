@@ -20,4 +20,4 @@ test "$(git rev-parse HEAD)" = "$rev" && git diff --quiet HEAD -- antt || {
   exit 1
 }
 cd antt
-CARGO_PROFILE_DEV_INCREMENTAL=false cargo build --locked -j 6 -p antt
+CARGO_PROFILE_DEV_INCREMENTAL=false cargo build --locked --target-dir target -j 6 -p antt

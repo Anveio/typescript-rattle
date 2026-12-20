@@ -1,0 +1,61 @@
+-- An opaque Value contains the precise denotation of a string, target
+-- parameter, variable or closure under the embedding. Symbols stay distinct.
+-- An input entry carries its identifier, the start offset and the whole
+-- definition. Lookup and binding include their possible exceptional outcome.
+pub data Value : Type 0 where
+  symbol : ℕ → Value
+  integer : ℕ → Value
+  prefix : ℕ → ℕ → Value
+  undef : Value
+pub data Output : Type 0 where
+  normal fail : Value → Output
+pub data Product : Type 0 where
+  tuple : Value → Value → Product
+  raised : Value → Product
+pub data Key : Type 0 where
+  own offset enclosing : Key
+pub data Index : Type 0 where
+  current fixed : Index
+pub data Rhs : Type 0 where
+  readAt : Index → Rhs
+  tagged : ℕ → Index → Rhs
+  constant : ℕ → Rhs
+  bind : Key → Rhs
+
+abbrev key : Key → Value → Value → Value → Value
+key own k s p = k
+key offset k s p = s
+key enclosing k s p = p
+abbrev position : Index → ℕ → ℕ
+position current i = i
+position fixed i = 0
+abbrev make : Value → Output → Product
+make k (normal v) = tuple k v
+make k (fail e) = raised e
+abbrev second : Rhs → ℕ → (ℕ → Value) → (Value → Output) → Value → Value → Value → Output
+second (readAt j) i types f def start outer = normal (types (position j i))
+second (tagged c j) i types f def start outer = normal (prefix c (position j i))
+second (constant n) i types f def start outer = normal (integer n)
+second (bind k) i types f def start outer = f (key k def start outer)
+abbrev mapStep : Key → Rhs → ℕ → (ℕ → Value) → (Value → Output) →
+  Value → Value → Value → Value → Product
+mapStep a b i types f k s d p = make (key a k s p) (second b i types f d s p)
+
+-- Map constructs one entry per parameter. For any finite dense source
+-- the type vector and parameter vector have equal lengths, so a normal
+-- callback index cannot read beyond the local array.
+pub data Params : Type 0 where
+  empty : Params
+  add : Value → Params → Params
+abbrev length : Params → ℕ
+length empty = 0
+length (add v xs) = suc (length xs)
+abbrev mapTypes : (Value → Value) → Params → Params
+mapTypes f empty = empty
+mapTypes f (add v xs) = add (f v) (mapTypes f xs)
+pub preservesLength : (xs : Params) (f : Value → Value) → length (mapTypes f xs) ≡ length xs
+preservesLength empty f = λ j. 0
+preservesLength (add v xs) f = λ j. suc (preservesLength xs f j)
+pub indexValid : (xs : Params) (f : Value → Value) (i : ℕ) →
+  i < length xs → i < length (mapTypes f xs)
+indexValid xs f i h = coe 1 0 (j. i < preservesLength xs f j) h

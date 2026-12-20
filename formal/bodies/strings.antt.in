@@ -1,0 +1,57 @@
+-- An exact list of JavaScript string units. The carrier is a superset of
+-- UTF-16, so theorems hold even if the input contains unpaired surrogates.
+pub data Word : Type 0 where
+  empty : Word
+  ch : ℕ → Word → Word
+abbrev cat : Word → Word → Word
+cat empty y = y
+cat (ch c xs) y = ch c (cat xs y)
+
+-- AST constructors after checking that each + has a string operand and
+-- any number operand is an array index or an exact decimal constant.
+pub data Text : Type 0 where
+  literal : Word → Text
+  payload : Text
+  ordinal : Text
+  plus : Text → Text → Text
+abbrev evaluate : Text → Word → Word → Word
+evaluate (literal cs) w d = cs
+evaluate payload w d = w
+evaluate ordinal w d = d
+evaluate (plus a b) w d = cat (evaluate a w d) (evaluate b w d)
+
+-- Accumulating a continuation lets us normalize left-associated chains
+-- without assuming anything about a dynamic string, including its length.
+abbrev write : Text → Word → Word → Word → Word
+write (literal cs) w d tail = cat cs tail
+write payload w d tail = cat w tail
+write ordinal w d tail = cat d tail
+write (plus a b) w d tail = write a w d (write b w d tail)
+
+pub assoc : (x y z : Word) → cat (cat x y) z ≡ cat x (cat y z)
+assoc empty y z = λ i. cat y z
+assoc (ch c xs) y z = λ i. ch c (assoc xs y z i)
+pub unitRight : (x : Word) → cat x empty ≡ x
+unitRight empty = λ i. empty
+unitRight (ch c xs) = λ i. ch c (unitRight xs i)
+
+chain : {A : Type 0} (x y z : A) → x ≡ y → y ≡ z → x ≡ z
+chain x y z p q = coe 0 1 (i. x ≡ q i) p
+
+pub writeSound : (t : Text) (w d tail : Word) →
+  cat (evaluate t w d) tail ≡ write t w d tail
+writeSound (literal cs) w d tail = λ i. cat cs tail
+writeSound payload w d tail = λ i. cat w tail
+writeSound ordinal w d tail = λ i. cat d tail
+writeSound (plus a b) w d tail =
+  chain (cat (evaluate (plus a b) w d) tail)
+    (cat (evaluate a w d) (cat (evaluate b w d) tail))
+    (write (plus a b) w d tail)
+    (assoc (evaluate a w d) (evaluate b w d) tail)
+    (coe 0 1 (i. cat (evaluate a w d) (cat (evaluate b w d) tail) ≡ write a w d (writeSound b w d tail i))
+      (writeSound a w d (cat (evaluate b w d) tail)))
+
+pub exactText : (t : Text) (w d : Word) →
+  evaluate t w d ≡ write t w d empty
+exactText t w d = coe 0 1 (i. unitRight (evaluate t w d) i ≡ write t w d empty)
+  (writeSound t w d empty)

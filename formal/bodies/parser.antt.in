@@ -1,0 +1,322 @@
+-- A trace is over successful calls with explicit observations from their
+-- children. Errors are covered by the individual guard transitions.
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+infix 4 ◌≡◌
+abbrev ◌≡◌ : ℕ → ℕ → Type 0
+x ≡ y = Path ℕ x y
+infix 4 ◌≈◌
+abbrev ◌≈◌ : {A : Type 0} → A → A → Type 0
+◌≈◌ {A = A} a b = Path A a b
+
+pub data Bit : Type 0 where
+  yes no : Bit
+pub data Error : Type 0 where
+  syntaxError otherError : ℕ → ℕ → Error
+abbrev raised : ℕ → ℕ → Error
+raised start message = $errorKind $errorStart $errorMessage
+pub syntaxFailure : (start message : ℕ) →
+  raised start message ≈ syntaxError start message
+syntaxFailure start message = λ i. syntaxError start message
+
+-- Modes 0 and 1 select the code and contract regexps respectively.
+pub scannerReady : (n : ℕ) → ($init ≡ 0) × ($init ≤ n) ×
+  ($codeSticky ≡ 1) × ($contractSticky ≡ 1) × ($codeMode ≡ 0) × ($contractMode ≡ 1)
+scannerReady n = omega
+
+-- Every successful trivia step is reduced to a positive width by the
+-- space, line and nested-comment transition lemmas in parser.antt.in.
+-- An EOF trace may include trivia. Other traces end in a sticky match.
+pub data Scan : Type 0 where
+  eof : Scan
+  word : ℕ → Scan
+  trivia : ℕ → Scan → Scan
+
+abbrev Fits : Scan → ℕ → ℕ → Type 0
+Fits eof p n = p ≡ n
+Fits (word w) p n = ($matchGuard) × (p + w ≤ n)
+Fits (trivia k tail) p n = (0 < k) × Fits tail (p + k) n
+
+abbrev Begins : Scan → ℕ → ℕ
+Begins eof p = $eofStart
+Begins (word w) p = $hitStart
+Begins (trivia k tail) p = Begins tail (p + k)
+abbrev Final : Scan → ℕ → ℕ
+Final eof p = p
+Final (word w) p = $hitEnd
+Final (trivia k tail) p = Final tail (p + k)
+abbrev Need : Scan → ℕ → ℕ → ℕ → Type 0
+Need eof i j n = (i ≡ n) × (j ≡ n)
+Need (word w) i j n = (i < j) × (j ≡ i + w)
+Need (trivia k tail) i j n = Need tail i j n
+
+abbrev Bounds : Scan → ℕ → ℕ → Type 0
+Bounds s p n = (p ≤ Begins s p) × (Final s p ≤ n) × Need s (Begins s p) (Final s p) n
+
+step : (s : Scan) (p k n : ℕ) → 0 < k → Bounds s (p + k) n → Bounds (trivia k s) p n
+step s p k n h (a,b,c) = (omega, b, c)
+pub nextBounds : (s : Scan) (p n : ℕ) → Fits s p n → Bounds s p n
+nextBounds eof p n h = omega
+nextBounds (word w) p n (a,b) = omega
+nextBounds (trivia k s) p n (a,b) = step s p k n a (nextBounds s (p + k) n b)
+
+-- Compare the source renderer with independent infix syntax, including
+-- the order of every leaf. String conversion and concatenation are host
+-- operations. Tokens carry their exact payloads as opaque natural IDs.
+pub data Expr : Type 0 where
+  var lit : ℕ → Expr
+  infixNode : Expr → ℕ → Expr → Expr
+pub data Text : Type 0 where
+  name decimal : ℕ → Text
+  parens : Text → ℕ → Text → Text
+abbrev expected : Expr → Text
+expected (var x) = name x
+expected (lit x) = decimal x
+expected (infixNode l op r) = parens (expected l) op (expected r)
+abbrev render : Expr → Text
+render (var x) = $varPrint x
+render (lit x) = $numPrint x
+render (infixNode l op r) = parens (render $showLeft) op (render $showRight)
+
+pub showFaithful : (x : Expr) → render x ≈ expected x
+showFaithful (var x) = λ i. name x
+showFaithful (lit x) = λ i. decimal x
+showFaithful (infixNode l op r) = λ i. parens (showFaithful l i) op (showFaithful r i)
+
+-- readModule accumulates declarations in order. Each successful parse of
+-- a field has an abstract ID. Names, parameters, requirements, guarantees,
+-- body and total annotation must remain attached to that same declaration.
+pub data Entries : Type 0 where
+  nil : Entries
+  add : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Entries → Entries
+abbrev emit : Entries → Entries
+emit nil = nil
+emit (add f p a b expr t tail) = add $fields (emit tail)
+abbrev count : Entries → ℕ
+count nil = 0
+count (add f p a b expr t tail) = 1 + count tail
+abbrev faithful : (xs : Entries) → emit xs ≈ xs
+faithful nil = λ i. nil
+faithful (add f p a b expr t tail) = λ i. add f p a b expr t (faithful tail i)
+
+pub moduleIntegrity : (xs : Entries) → $nonempty →
+  (0 < count (emit xs)) × (emit xs ≈ xs) × ($branchCap ≡ 32) ×
+  ($sharedExports ≡ 1) × ($paramScope ≡ 1) × ($requiresRoute ≡ 0) × ($ensuresRoute ≡ 1)
+moduleIntegrity xs h =
+  (coe 1 0 (i. 0 < count (faithful xs i)) (omega), faithful xs, omega, omega, omega, omega, omega)
+
+-- A successful read supplies a fresh lookahead ID. A mismatch must not
+-- consult the scanner even if its next token would happen to be the same.
+pub data Attempt : Type 0 where
+  kept : Bit → ℕ → Attempt
+  fetched : Bit → ℕ → ℕ → Attempt
+pub data Required : Type 0 where
+  syntaxAt : ℕ → Required
+  advanced : ℕ → Required
+abbrev attempt : Bit → ℕ → ℕ → ℕ → Attempt
+attempt yes mode old fresh = $onHit
+attempt no mode old fresh = $onMiss
+abbrev desired : Bit → ℕ → ℕ → ℕ → Attempt
+desired yes mode old fresh = fetched yes mode fresh
+desired no mode old fresh = kept no old
+pub takeStep : (matchResult : Bit) (mode old fresh : ℕ) →
+  attempt matchResult mode old fresh ≈ desired matchResult mode old fresh
+takeStep yes mode old fresh = λ i. fetched yes mode fresh
+takeStep no mode old fresh = λ i. kept no old
+abbrev need : Bit → ℕ → ℕ → Required
+need yes atPosition fresh = $expectHit
+need no atPosition fresh = $expectMiss
+pub expectStep : (atPosition fresh : ℕ) →
+  (need yes atPosition fresh ≈ advanced fresh) ×
+  (need no atPosition fresh ≈ syntaxAt atPosition)
+expectStep atPosition fresh = (λ i. advanced fresh, λ i. syntaxAt atPosition)
+
+-- Three independent observations exhaust the declaration guards. On a
+-- successful path, carry the original name, position, set write and mode.
+pub data Declaration : Type 0 where
+  rejected : ℕ → Declaration
+  declared : ℕ → ℕ → Bit → ℕ → Declaration
+abbrev declare : Bit → Bit → Bit → ℕ → ℕ → Declaration
+-- DECLARATIONS
+abbrev freshSpec : Bit → Bit → Bit → ℕ → ℕ → Declaration
+freshSpec no reserved used x p = rejected p
+freshSpec yes yes used x p = rejected p
+freshSpec yes no yes x p = rejected p
+freshSpec yes no no x p = declared x p yes 0
+pub declareFresh : (valid reserved used : Bit) (x p : ℕ) →
+  declare valid reserved used x p ≈ freshSpec valid reserved used x p
+-- FRESH
+
+-- Each atom visit accounts for one node, including grouping parentheses.
+-- A successful expression starts at the extracted initial count.
+abbrev Nodes : ℕ → ℕ → ℕ
+Nodes zero base = base
+Nodes (suc k) base = Nodes k (base + 1)
+nodeCount : (k base : ℕ) → Nodes k base ≡ base + k
+nodeCount zero base = omega
+nodeCount (suc k) base = omega (nodeCount k (base + 1))
+
+pub expressionBudget : (n : ℕ) → ($entryStage ≡ 2) ×
+  (Nodes n $startNodes ≤ $maxNodes → n ≤ 128) × (n ≤ 128 → Nodes n $startNodes ≤ $maxNodes)
+expressionBudget n = (omega, λ h. omega (nodeCount n $startNodes), λ h. omega (nodeCount n $startNodes))
+
+pub atomDomain : (x used : ℕ) →
+  (x ≤ $maxValue → x ≤ 4294967295) × (x ≤ 4294967295 → x ≤ $maxValue) ×
+  (used + 1 ≤ $maxNodes → used < 128) × (used < 128 → used + 1 ≤ $maxNodes) ×
+  ($resultStage ≡ 1) × ($groupStage ≡ 2) × ($groupClose ≡ 1)
+atomDomain x used = ((λ h. omega), (λ h. omega), (λ h. omega), (λ h. omega), omega, omega, omega)
+
+-- A chain is a list of consumed binary operators and their parsed right
+-- operands. A separate finite dispatch proof checks the stopping condition.
+pub data Chain : Type 0 where
+  halt : Chain
+  consume : ℕ → Expr → Chain → Chain
+abbrev run : Chain → Expr → Expr
+run halt l = l
+run (consume op r tail) l = run tail (infixNode $chainLeft op $chainRight)
+abbrev foldLeft : Chain → Expr → Expr
+foldLeft halt l = l
+foldLeft (consume op r tail) l = foldLeft tail (infixNode l op r)
+chainFold : (c : Chain) (l : Expr) → run c l ≈ foldLeft c l
+chainFold halt l = λ i. l
+chainFold (consume op r tail) l = chainFold tail (infixNode l op r)
+
+pub data Level : Type 0 where
+  low high : Level
+pub data Op : Type 0 where
+  plus minus times other : Op
+abbrev eats : Level → Op → Bit
+-- LEVELS
+abbrev shouldEat : Level → Op → Bit
+shouldEat low plus = yes
+shouldEat low minus = yes
+shouldEat low times = no
+shouldEat low other = no
+shouldEat high plus = no
+shouldEat high minus = no
+shouldEat high times = yes
+shouldEat high other = no
+pub chainSemantics : (level : Level) (o : Op) (c : Chain) (l : Expr) →
+  (run c l ≈ foldLeft c l) × (eats level o ≈ shouldEat level o)
+-- DISPATCH
+
+-- Independent child observations for atom, product and sum, so using the
+-- wrong child parser need not produce the same result on the same input.
+pub data Schedule : Type 0 where
+  useInput : Expr → Bit → Schedule
+abbrev prod : Expr → Expr → Expr → Op → Schedule
+prod a p s o = useInput $factor (eats $productLevel o)
+abbrev sum : Expr → Expr → Expr → Op → Schedule
+sum a p s o = useInput $term (eats $sumLevel o)
+pub productLevel : (a p s : Expr) (o : Op) → prod a p s o ≈ useInput a (shouldEat high o)
+productLevel a p s plus = λ i. useInput a no
+productLevel a p s minus = λ i. useInput a no
+productLevel a p s times = λ i. useInput a yes
+productLevel a p s other = λ i. useInput a no
+pub sumLevel : (a p s : Expr) (o : Op) → sum a p s o ≈ useInput p (shouldEat low o)
+sumLevel a p s plus = λ i. useInput p yes
+sumLevel a p s minus = λ i. useInput p yes
+sumLevel a p s times = λ i. useInput p no
+sumLevel a p s other = λ i. useInput p no
+
+-- Precondition operands must be accepted for both leaf constructors and
+-- rejected for every binary operand, including a parenthesized expression.
+-- The grammar stage determines whether a result reference is in scope.
+pub data Operand : Type 0 where
+  invalid : Operand
+  parsed : ℕ → Expr → Operand
+abbrev restricted : Expr → Operand
+restricted (var x) = $varCase
+restricted (lit x) = $litCase
+restricted (infixNode l o r) = $binCase
+abbrev precondition : Expr → Operand
+precondition (var x) = parsed 0 (var x)
+precondition (lit x) = parsed 0 (lit x)
+precondition (infixNode l o r) = invalid
+pub operandScope : (e : Expr) → restricted e ≈ precondition e
+operandScope (var x) = λ i. parsed 0 (var x)
+operandScope (lit x) = λ i. parsed 0 (lit x)
+operandScope (infixNode l o r) = λ i. invalid
+abbrev reqArg : Expr → Operand
+reqArg e = $requiresCallback
+abbrev postArg : Expr → Operand
+postArg e = parsed $ensuresCallback e
+pub requiresCallback : (e : Expr) → (reqArg e ≈ precondition e) × ($resultStage ≡ 1)
+requiresCallback e = (operandScope e, omega)
+pub ensuresCallback : (e : Expr) → (postArg e ≈ parsed 1 e) × ($resultStage ≡ 1)
+ensuresCallback e = (λ i. parsed 1 e, omega)
+
+-- A comparison retains its left and right operands in textual order and
+-- consumes just an operator from the five allowed tags.
+pub data Relation : Type 0 where
+  lt le gt ge eq unknown : Relation
+pub data Compared : Type 0 where
+  reject : Compared
+  compare : Text → Relation → Text → Compared
+abbrev comparison : Relation → Expr → Expr → Compared
+-- COMPARISON
+abbrev cmpSpec : Relation → Expr → Expr → Compared
+cmpSpec lt l r = compare (expected l) lt (expected r)
+cmpSpec le l r = compare (expected l) le (expected r)
+cmpSpec gt l r = compare (expected l) gt (expected r)
+cmpSpec ge l r = compare (expected l) ge (expected r)
+cmpSpec eq l r = compare (expected l) eq (expected r)
+cmpSpec unknown l r = reject
+pub comparisonSyntax : (o : Relation) (l r : Expr) → comparison o l r ≈ cmpSpec o l r
+-- COMPARE
+
+-- A backwards view of a successfully parsed chain. Each step of the model
+-- removes the first guard, preserving its position before later guards.
+pub data Claims : Type 0 where
+  last : ℕ → Claims
+  guard : ℕ → Claims → Claims
+abbrev guards : Claims → ℕ
+guards (last x) = 0
+guards (guard x xs) = 1 + guards xs
+abbrev accepted : Claims → Type 0
+accepted (last x) = 0 ≤ 0
+accepted (guard x xs) = accepted xs × (guards xs < $maxGuards)
+abbrev output : Claims → Claims
+output (last x) = last x
+output (guard x xs) = guard x (output xs)
+ordered : (xs : Claims) → output xs ≈ xs
+ordered (last x) = λ i. last x
+ordered (guard x xs) = λ i. guard x (ordered xs i)
+limited : (xs : Claims) → accepted xs → guards xs ≤ 16
+limited (last x) h = omega
+limited (guard x xs) (h,k) = omega
+-- Guard count is the list length before each append, indexed from zero.
+-- The backwards recurrence enumerates the same counts in reverse order.
+admittedGuards : (xs : Claims) → guards xs ≤ 16 → accepted xs
+admittedGuards (last x) h = omega
+admittedGuards (guard x xs) h = (admittedGuards xs (omega), omega)
+pub clauseIntegrity : (xs : Claims) →
+  (accepted xs → guards xs ≤ 16) × (guards xs ≤ 16 → accepted xs) ×
+  (output xs ≈ xs) × ($implicationStage ≡ 1) × ($enter ≡ 1) × ($leave ≡ 0) × ($orderedText ≡ 1)
+clauseIntegrity xs = (limited xs, admittedGuards xs, ordered xs, omega, omega, omega, omega)
+pub displayField : (text op : ℕ) → $displayField ≡ text
+displayField text op = omega
+
+-- Shared budget threads through both arms. A successful run consumes one
+-- unit per node, without duplication on either side of the conditional.
+pub data Branches : Type 0 where
+  leaf : Branches
+  fork : Branches → Branches → Branches
+abbrev consumed : Branches → ℕ
+consumed leaf = 0
+consumed (fork l r) = 1 + consumed l + consumed r
+abbrev Runs : Branches → ℕ → ℕ → Type 0
+Runs leaf before after = before ≡ after
+Runs (fork l r) before after =
+  (middle : ℕ) × (0 < before) × Runs l (before $debit) middle × Runs r middle after
+
+combine : (x y before middle after : ℕ) →
+  0 < before → (x + middle ≡ before $debit) → (y + after ≡ middle) → 1 + x + y + after ≡ before
+combine x y before middle after h a b = omega
+pub blockBudget : (t : Branches) (before after : ℕ) → Runs t before after →
+  (consumed t + after ≡ before) × ($branchFirst ≡ 0) × ($branchSecond ≡ 1) ×
+  ($lessAllowed ≡ 1) × ($moreAllowed ≡ 1) × ($leafMode ≡ 2)
+blockBudget leaf before after h = (omega, omega, omega, omega, omega, omega)
+blockBudget (fork l r) before after (m,h,a,b) =
+  (combine (consumed l) (consumed r) before m after h
+    (blockBudget l (before $debit) m a).0 (blockBudget r m after b).0,
+   omega, omega, omega, omega, omega)

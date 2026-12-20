@@ -1,0 +1,398 @@
+-- The grammar-constrained emitter is interpreted over natural values, atomic
+-- identifiers, lists of propositions and abstract host effects. All theorem
+-- variables are independent of the program's examples and tests.
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌*◌, ◌<◌, ◌≤◌
+infix 4 ◌≡◌
+abbrev ◌≡◌ : ℕ → ℕ → Type 0
+a ≡ b = Path ℕ a b
+
+-- Error payload and lookup. No inhabitant of T is reserved for a miss.
+pub data Answer (T : Type 0) : Type 0 where
+  returned : T → Answer T
+  thrown : ℕ → Answer T
+  unbound : Answer T
+pub data Found (T : Type 0) : Type 0 where
+  absent : Found T
+  present : T → Found T
+
+abbrev abort : (T : Type 0) → ℕ → Answer T
+abort T s = thrown $location
+pub errorLocation : (T : Type 0) (s : ℕ) → Path (Answer T) (abort T s) (thrown s)
+errorLocation T s = λ i. thrown s
+
+abbrev readValue : (T : Type 0) → ℕ → Found T → Answer T
+readValue T s absent = $missing
+readValue T s (present v) = $present
+
+pub lookupExact : (T : Type 0) (table : ℕ → Found T) (s name other : ℕ) (v : T) →
+  (Path (Found T) (table name) absent → Path (Answer T) (readValue T s (table $key)) (thrown s)) ×
+  (Path (Found T) (table name) (present v) → Path (Answer T) (readValue T s (table $key)) (returned v))
+lookupExact T table s name other v = (λ h i. readValue T s (h i), λ h i. readValue T s (h i))
+
+pub data Relation : Type 0 where
+  lt le eq ge gt : Relation
+abbrev Holds : Relation → ℕ → ℕ → Type 0
+Holds lt a b = a < b
+Holds le a b = a ≤ b
+Holds eq a b = a ≡ b
+Holds ge a b = b ≤ a
+Holds gt a b = b < a
+
+$operators
+
+-- A completed pass records each source relation and its final "writes"
+-- counter increment, which is zero exactly when every directed edge for
+-- the relation returned without writing. A zero-write edge satisfied its
+-- constraint by boundUpdate. In that case its endpoints cannot have moved.
+pub data Round : Type 0 where
+  nil : Round
+  step : Relation → ℕ → ℕ → ℕ → Round → Round
+abbrev writes : Round → ℕ
+writes nil = 0
+writes (step r a b n xs) = n + writes xs
+abbrev Trace : Round → Type 0
+Trace nil = 0 ≤ 0
+Trace (step r a b n xs) = (n ≡ 0 → Edges r $dispatch) × Trace xs
+abbrev Satisfies : Round → Type 0
+Satisfies nil = 0 ≤ 0
+Satisfies (step r a b n xs) = Holds r a b × Satisfies xs
+
+stableRound : (xs : Round) → Trace xs → writes xs ≡ 0 → Satisfies xs
+stableRound nil tr h = tr
+stableRound (step r a b n xs) (e,rest) h =
+  ((edgesExact r a b).0 (e (omega)), stableRound xs rest (omega))
+
+-- The return test must establish zero writes. The guard gives room for
+-- one final pass after n completed iterations. If the solver instead
+-- exhausts its budget, noTuple is needed before it may report an empty domain.
+pub fixedPoint : (xs : Round) (changed : ℕ) →
+  Trace xs → (changed ≡ 0 → writes xs ≡ 0) → ($stop) → Satisfies xs
+fixedPoint xs changed tr stable ret = stableRound xs tr (stable (omega))
+pub finalPass : (n : ℕ) → n $round n
+finalPass n = omega
+
+-- All natural-valued candidate solutions extend the initial state.
+pub seedBelow : (p : ℕ) → $seed ≤ p
+seedBelow p = omega
+pub data Input : Type 0 where
+  literal : ℕ → Input
+  variable : ℕ → Input
+abbrev resolveAtom : (ℕ → ℕ) → Input → Answer ℕ
+resolveAtom f (literal n) = $literal
+resolveAtom f (variable k) = $variable
+pub atomExact : (f : ℕ → ℕ) (x : ℕ) →
+  Path (Answer ℕ) (resolveAtom f (literal x)) (returned x) ×
+  Path (Answer ℕ) (resolveAtom f (variable x)) (returned (f x))
+atomExact f x = (λ i. returned x, λ i. returned (f x))
+
+-- The contract of relax_bound is checked separately on its actual Rattle
+-- source. These implications are exactly the four postconditions.
+abbrev Relax : ℕ → ℕ → ℕ → ℕ → Type 0
+Relax a b d n =
+  $contract
+
+-- Perfectly general solutions p,q of the edge extend the prior a,b. A
+-- stable return establishes it, an update is the least admissible bound,
+-- an overflow refutes it, and a conflict with a literal cannot be repaired.
+abbrev Update : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Update a b d n p q =
+  ($overflow → a ≤ p → b ≤ q → p + d ≤ q → q ≤ 4294967295 → 0 < 0) ×
+  ($normal → n ≡ b → a + d ≤ b) ×
+  ($normal → b < n → (b < $write) × (a + d ≤ $write) × ($write ≤ 4294967295) × ($changed ≡ 1)) ×
+  ($normal → n < b → 0 < 0) ×
+  ($normal → a ≤ p → b ≤ q → p + d ≤ q → $write ≤ q) ×
+  ($normal → b < n → a ≤ p → p + d ≤ b → 0 < 0)
+$paths
+
+updateCases : (a b d n p q : ℕ) → a ≤ 4294967295 → b ≤ 4294967295 → d ≤ 1 →
+  Relax $relax d n → Either (a < b) (b ≤ a) → Either (0 < d) (d ≤ 0) →
+  Either (a < 4294967295) (4294967295 ≤ a) → Update a b d n p q
+$updates
+
+pub boundUpdate : (a b d n p q : ℕ) → a ≤ 4294967295 → b ≤ 4294967295 → d ≤ 1 →
+  Relax $relax d n → Update a b d n p q
+boundUpdate a b d n p q x y gap spec =
+  updateCases a b d n p q x y gap spec (split a b) (split 0 d) (split a 4294967295)
+
+-- A single pointwise mapping predicate proves that arbitrary vectors of
+-- witness coordinates retain their order, multiplicity and selected key.
+pub data Vector : Type 0 where
+  emptyVector : Vector
+  put : ℕ → Vector → Vector
+abbrev mapKeys : (ℕ → ℕ) → Vector → Vector
+mapKeys f emptyVector = emptyVector
+mapKeys f (put key xs) = put (f key) (mapKeys f xs)
+abbrev Pointwise : (ℕ → ℕ) → Vector → Vector → Type 0
+Pointwise f emptyVector emptyVector = 0 ≤ 0
+Pointwise f emptyVector (put v vs) = 0 < 0
+Pointwise f (put key xs) emptyVector = 0 < 0
+Pointwise f (put key xs) (put v vs) = (v ≡ f key) × Pointwise f xs vs
+
+pub witnessAt : (minima : ℕ → ℕ) (other : ℕ) (keys : Vector) →
+  Pointwise minima keys (mapKeys (λ key. minima $assigned) keys)
+witnessAt minima other emptyVector = omega
+witnessAt minima other (put key xs) = (λ i. minima key, witnessAt minima other xs)
+
+-- Binder names abstract a literal prefix and the canonical decimal digits
+-- of a zero-based parameter or assumption index. Vectors are unbounded.
+pub data Symbol : Type 0 where
+  arg : ℕ → Symbol
+  hyp : ℕ → Symbol
+abbrev parameter : ℕ → Symbol
+parameter i = $varname
+abbrev assumption : ℕ → Symbol
+assumption i = $hypname
+abbrev number : Symbol → ℕ
+number (arg n) = n
+number (hyp n) = n
+abbrev space : Symbol → ℕ
+space (arg n) = 0
+space (hyp n) = 1
+pub parameterUnique : (i j : ℕ) → Path Symbol (parameter i) (parameter j) → i ≡ j
+parameterUnique i j p = λ k. number (p k)
+pub assumptionUnique : (i j : ℕ) →
+  (Path Symbol (assumption i) (assumption j) → i ≡ j) ×
+  (space (parameter i) < space (assumption j))
+assumptionUnique i j = (λ p k. number (p k), omega)
+
+-- Induction on the actual expression grammar. Leaf values are interpreted
+-- at a fixed environment. In a function body they are bounded by the domain
+-- or literal parser. Specification terms instead use ordinary naturals.
+pub data Arithmetic : Type 0 where
+  add sub mul : Arithmetic
+abbrev eval : Arithmetic → ℕ → ℕ → ℕ
+eval add a b = a + b
+eval sub a b = a - b
+eval mul a b = a * b
+pub data Term : Type 0 where
+  atom : ℕ → Term
+  binary : Arithmetic → Term → Term → Term
+abbrev value : Term → ℕ
+value (atom n) = n
+value (binary op x y) = eval op (value x) (value y)
+abbrev rendered : Term → ℕ
+rendered (atom n) = n
+rendered (binary op x y) = eval op $operands
+
+pub renderedExact : (t : Term) → rendered t ≡ value t
+renderedExact (atom n) = λ i. n
+renderedExact (binary op x y) = λ i. eval op (renderedExact x i) (renderedExact y i)
+
+abbrev Legal : Arithmetic → ℕ → ℕ → Type 0
+Legal add a b = a + b ≤ 4294967295
+Legal sub a b = (b ≤ a) × (a - b ≤ 4294967295)
+Legal mul a b = a * b ≤ 4294967295
+abbrev PrintedCheck : Arithmetic → ℕ → ℕ → Type 0
+PrintedCheck add a b = $plus ≤ $cap
+PrintedCheck sub a b = ($floor) × ($minus ≤ $cap)
+PrintedCheck mul a b = $times ≤ $cap
+legalOp : (op : Arithmetic) (a b : ℕ) → PrintedCheck op a b → Legal op a b
+legalOp add a b h = omega
+legalOp sub a b (l,u) = omega
+legalOp mul a b h = omega
+
+abbrev InputsBounded : Term → Type 0
+InputsBounded (atom n) = n ≤ 4294967295
+InputsBounded (binary op x y) = InputsBounded x × InputsBounded y
+abbrev Checks : Term → Type 0
+Checks (atom n) = 0 ≤ 0
+Checks (binary op x y) = Checks x × $right × PrintedCheck op (rendered x) (rendered y)
+abbrev Safe : Term → Type 0
+Safe (atom n) = n ≤ 4294967295
+Safe (binary op x y) = Safe x × Safe y × Legal op (value x) (value y)
+
+pub arithmeticSafe : (t : Term) → InputsBounded t → $checked → Safe t
+arithmeticSafe (atom n) input h = input
+arithmeticSafe (binary op x y) (a,b) (l,r,h) =
+  (arithmeticSafe x a l, arithmeticSafe y b r,
+   coe 0 1 (i. Legal op (renderedExact x i) (renderedExact y i))
+     (legalOp op (rendered x) (rendered y) h))
+
+pub comparisonExact : (r : Relation) (x y : Term) →
+  (Predicate r $comparison → Holds r (value x) (value y)) ×
+  (Holds r (value x) (value y) → Predicate r $comparison)
+comparisonExact r x y =
+  (λ h. coe 0 1 (i. Holds r (renderedExact x i) (renderedExact y i))
+      ((predicateExact r (rendered x) (rendered y)).0 h),
+   λ h. (predicateExact r (rendered x) (rendered y)).1
+     (coe 1 0 (i. Holds r (renderedExact x i) (renderedExact y i)) h))
+
+pub u32Exact : (x : ℕ) →
+  (x $u32 $cap → x ≤ 4294967295) × (x ≤ 4294967295 → x $u32 $cap)
+u32Exact x = (λ h. omega, λ h. omega)
+
+-- Goals curry every assumption. Products associate to the right, and the
+-- proof below peels off the outermost hypothesis at each recursive step.
+pub data Props : Type 1 where
+  end : Props
+  item : Type 0 → Props → Props
+abbrev All : Props → Type 0
+All end = 0 ≤ 0
+All (item P xs) = P × All xs
+abbrev Arrows : Props → Type 0 → Type 0
+Arrows end Q = Q
+Arrows (item P end) Q = P → Q
+Arrows (item P (item R xs)) Q = P $arrow Arrows (item R xs) Q
+pub applyGoal : (xs : Props) (Q : Type 0) → Arrows xs Q → All xs → Q
+applyGoal end Q q h = q
+applyGoal (item P end) Q f (p,rest) = f p
+applyGoal (item P (item R xs)) Q f (p,rest) = applyGoal (item R xs) Q (f p) rest
+
+-- An empty-domain diagnostic requires a refutation of *any* proposed
+-- tuple (not merely a failed search for one).
+pub noTuple : (A : Type 0) (H : A → Type 0) →
+  $refute → ((x : A) × H x) → 0 < 0
+noTuple A H f (x,h) = f x h
+
+abbrev Claims : Type 0 → Props → Type 0
+Claims P end = P
+Claims P (item R xs) = P $and Claims R xs
+unpack : (Q : Type 0) (ys : Props) → Claims Q ys → Q × All ys
+unpack Q end q = (q, omega)
+unpack Q (item R ys) (q,rest) = (q, unpack R ys rest)
+
+pub allClaims : (hs : Props) (P : Type 0) (xs : Props) →
+  Arrows hs (Claims P xs) → All hs → P × All xs
+allClaims hs P xs f h = unpack P xs (applyGoal hs (Claims P xs) f h)
+-- Grouping is an actual token-level property. Strings are sequences of
+-- code units. Appending a paren must preserve the entire inner payload.
+pub data Text : Type 0 where
+  empty : Text
+  char : ℕ → Text → Text
+abbrev append : Text → Text → Text
+append empty z = z
+append (char n t) z = char n (append t z)
+abbrev grouped : Text → Text
+grouped t = char 40 (append t (char 41 empty))
+pub preserveClaim : (g : Text) → Path Text ($wrapGoal) (grouped g)
+preserveClaim g = λ i. grouped g
+pub preserveHypothesis : (h : Text) → Path Text ($wrapHyp) (grouped h)
+preserveHypothesis h = λ i. grouped h
+pub naturalBinder : (n : Text) → Path Text ($binder)
+  (char 40 (append n (char 32 (char 58 (char 32 (char 8469 (char 41 empty)))))))
+naturalBinder n = λ i. char 40 (append n (char 32 (char 58 (char 32 (char 8469 (char 41 empty))))))
+
+-- Filtered clauses carry their guard count. In the universal safety goal,
+-- every unguarded postcondition must occur and no guarded one may occur.
+abbrev Included : ℕ → Type 0
+Included n = $unconditional
+pub filterExact : (n : ℕ) → (Included n → n ≡ 0) × (n ≡ 0 → Included n)
+filterExact n = (λ h. omega, λ h. omega)
+
+
+-- A is the space of input tuples, H its domain. Every accepted theorem
+-- needs a member of H *and* a checked path tree for every assignment.
+abbrev Certificate : (A : Type 0) → (A → Type 0) → (A → Tree) → Type 0
+Certificate A H t = $witness × $pieces
+pub certified : (A : Type 0) (H : A → Type 0) (t : A → Tree) →
+  Certificate A H t → ((x : A) × H x) × ((x : A) → H x → Selected (t x))
+certified A H t (w,fs) = (w, λ x h. pathsSound (t x) (H x) (fs x) h)
+
+-- Each concrete module is a list of A,H,t triples. A returned proof has
+-- passed the checker, so all emitted certificates hold simultaneously.
+pub data Functions : Type 1 where
+  stop : Functions
+  moreFns : (A : Type 0) → (A → Type 0) → (A → Tree) → Functions → Functions
+abbrev AllChecked : Functions → Type 0
+AllChecked stop = 0 ≤ 0
+AllChecked (moreFns A H t fs) = Certificate A H t × AllChecked fs
+abbrev AllSound : Functions → Type 0
+AllSound stop = 0 ≤ 0
+AllSound (moreFns A H t fs) =
+  (((x : A) × H x) × ((x : A) → H x → Selected (t x))) × AllSound fs
+pub moduleSound : (fs : Functions) → $verify → AllSound fs
+moduleSound stop h = h
+moduleSound (moreFns A H t fs) (ok,rest) = (certified A H t ok, moduleSound fs rest)
+
+-- Each function has two fields (symbol identity and source offset). Show
+-- that all returned names, including their order, are the original symbols.
+pub data Entries : Type 0 where
+  noMore : Entries
+  entry : ℕ → ℕ → Entries → Entries
+abbrev reported : Entries → Vector
+reported noMore = emptyVector
+reported (entry name start fs) = put $reported (reported fs)
+abbrev NamesOf : Entries → Vector → Type 0
+NamesOf noMore emptyVector = 0 ≤ 0
+NamesOf noMore (put n xs) = 0 < 0
+NamesOf (entry name start fs) emptyVector = 0 < 0
+NamesOf (entry name start fs) (put n xs) = (n ≡ name) × NamesOf fs xs
+pub reportedName : (fs : Entries) → NamesOf fs (reported fs)
+reportedName noMore = omega
+reportedName (entry name start fs) = (λ i. name, reportedName fs)
+
+-- The checker request trace starts after mkdtemp has succeeded. A failed
+-- syscall still issues its request, and finally *requests* cleanup even if
+-- the host cannot perform it. No successful disk write is presumed here.
+pub data Stage : Type 0 where
+  earlyError writeError resolutionError spawnError proofError success : Stage
+pub data Events : Type 0 where
+  release : ℕ → Events
+  write : ℕ → Events → Events
+  invoke : ℕ → ℕ → Events → Events
+abbrev execute : Stage → ℕ → ℕ → ℕ → ℕ → Events
+execute earlyError dir tmp proof project = release $cleanup
+execute writeError dir tmp proof project = write $artifact (release $cleanup)
+execute resolutionError dir tmp proof project = write $artifact (release $cleanup)
+execute spawnError dir tmp proof project = write $artifact (invoke $directory $reuse (release $cleanup))
+execute proofError dir tmp proof project = write $artifact (invoke $directory $reuse (release $cleanup))
+execute success dir tmp proof project = write $artifact (invoke $directory $reuse (release $cleanup))
+
+abbrev lastEvent : Events → ℕ
+lastEvent (release n) = n
+lastEvent (write p rest) = lastEvent rest
+lastEvent (invoke d fresh rest) = lastEvent rest
+
+pub alwaysCleanup : (s : Stage) (d t p m : ℕ) → lastEvent (execute s d t p m) ≡ 1
+alwaysCleanup earlyError d t p m = omega
+alwaysCleanup writeError d t p m = omega
+alwaysCleanup resolutionError d t p m = omega
+alwaysCleanup spawnError d t p m = omega
+alwaysCleanup proofError d t p m = omega
+alwaysCleanup success d t p m = omega
+pub proofSubmitted : (d t p m : ℕ) →
+  Path Events (execute success d t p m) (write p (invoke d 1 (release 1)))
+proofSubmitted d t p m = λ i. write p (invoke d 1 (release 1))
+
+-- At the report gate, consider only non-throwing launches. Abstract the
+-- two regex matches by the matched declaration counts and exact fields.
+-- A missing report is represented by 0, outside the positive-count regex.
+abbrev Accept : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Accept exit result summary rejected holes omitted =
+  (exit ≡ $status) × (0 < result) × (0 < summary) × ($equal) ×
+  (rejected ≡ $rejected) × (holes ≡ $holes) × (omitted ≡ $omitted)
+pub checkedFresh : (exit n m rejected holes omitted : ℕ) → Accept exit n m rejected holes omitted →
+  (exit ≡ 0) × (0 < n) × (m ≡ n) × (rejected ≡ 0) × (holes ≡ 0) × (omitted ≡ 0)
+checkedFresh exit n m rejected holes omitted (s,h,k,e,r,c,d) = omega
+pub acceptsClean : (n : ℕ) → 0 < n → Accept 0 n n 0 0 0
+acceptsClean n h = omega
+
+-- The detail search must find the first diagnostic in an arbitrary log.
+-- A line can match multiple markers; the classification chooses the first
+-- present marker in the specified order after regex matching.
+pub data Line : Type 0 where
+  refusal mismatch err lower plain : Line
+pub data Log : Type 0 where
+  eof : Log
+  push : Line → Log → Log
+abbrev find : Log → Log
+find eof = eof
+find (push refusal xs) = $refusal
+find (push mismatch xs) = push mismatch xs
+find (push err xs) = push err xs
+find (push lower xs) = $lower
+find (push plain xs) = find xs
+abbrev First : Log → Log → Type 0
+First eof result = Path Log result eof
+First (push plain xs) result = First xs result
+First (push refusal xs) result = Path Log result (push refusal xs)
+First (push mismatch xs) result = Path Log result (push mismatch xs)
+First (push err xs) result = Path Log result (push err xs)
+First (push lower xs) result = Path Log result (push lower xs)
+pub firstDiagnostic : (xs : Log) → First xs (find xs)
+firstDiagnostic eof = λ i. eof
+firstDiagnostic (push plain xs) = firstDiagnostic xs
+firstDiagnostic (push refusal xs) = λ i. push refusal xs
+firstDiagnostic (push mismatch xs) = λ i. push mismatch xs
+firstDiagnostic (push err xs) = λ i. push err xs
+firstDiagnostic (push lower xs) = λ i. push lower xs

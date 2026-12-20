@@ -1,0 +1,80 @@
+import {readFileSync} from "node:fs";
+import "./runtime.ts";
+import {readModule, type Atom, type Identifier} from "./interface.ts";
+
+const {clamp_offset, remaining} = await import("./spans.rt");
+const rules = readFileSync(new URL("rules.ts", import.meta.url), "utf8");
+type Mapping = [number,number,number,number,number,number];
+type Diagnostic = {start:number; length:number; code:101 | 102; messageText:string};
+export type Mapped = {extension:".ts"; text:string; diagnostics?:Diagnostic[]; mappings?:Mapping[]};
+
+export function diagnostic(source: string, error: unknown, code: 101 | 102): Diagnostic {
+  const raw = error && typeof error === "object" && "start" in error ? error.start : 0;
+  const valid = typeof raw === "number" && Number.isInteger(raw) && raw @min@ 0 && raw @max@ 4294967295;
+  const start = clamp_offset(valid ? @valid@ : @invalid@,source.length);
+  const requested = source.slice(start).match(/^\w+|^./u)?.[0].length ?? 0;
+  const length = clamp_offset(requested,remaining(source.length,@room@));
+  return {start,length,@code@,messageText:error instanceof Error ? error.message : String(error)};
+}
+
+// Identifier spans support hover, signature help, definition and references.
+const identifierFeatures = @features@;
+
+export function transform(source: string): Mapped {
+  let functions;
+  try {
+    functions = readModule(@source@);
+  } catch (error) {
+    return {extension:".ts", text:"export {};", diagnostics:[diagnostic(source,error,@parseCode@)]};
+  }
+
+  const mappings: Mapping[] = [];
+  let text = rules + "\n";
+  function identifier({ name, start }: Identifier) {
+    mappings.push([@output@, @outWidth@, @input@, @inWidth@, @offset@, identifierFeatures]);
+    text += @append@;
+  }
+
+  for (const fn of functions) {
+    const types = fn.params.map((_, i) => "@letter@" + @typeIndex@);
+    const argumentsByName = new Map(fn.params.map((p, i) => [p.@key@, types[@keyIndex@]]));
+    function operand(value: Atom): string {
+      if (value.type @isNum@ "num") return String(value.@literal@);
+      const variable = argumentsByName.get(value.name);
+      if (variable @found@ undefined) return variable;
+      throw new Error("Unsupported precondition operand");
+    }
+
+    // Check each argument separately. One dynamic number must not hide a
+    // known out-of-range literal in another argument.
+    const checks = types.map(t => "@domain@<" + @arg@ + ">");
+    for (const condition of fn.requires) {
+      const left = operand(condition.@left@);
+      const right = operand(condition.@right@);
+      // Repeated use of a single parameter always compares equal, even for unions.
+      const pair = left @equal@ right ? "@pair@" : @lhs@ + ", " + @rhs@;
+      const message = JSON.stringify("requires { " + condition.text + " }");
+      @checkTarget@.push("@precondition@<" + pair + ", " + JSON.stringify(condition.op) + ", " + message + ">");
+    }
+
+    function signature() {
+      text += "<" + types.map(t => "@const@" + @typeArg@ + " extends @extension@").join("@typeSeparator@") + ">(...args: [";
+      fn.params.forEach((param, i) => {
+        if (@comma@) text += "@delimiter@";
+        identifier(@param@);
+        text += ": " + types[@index@];
+      });
+      text += "] @intersection@ " + @tests@.join("@checks@") + ")";
+    }
+
+    const requirement = fn.requires.map(r => r.@requirement@).join("@join@");
+    text += "export declare const ";
+    identifier(fn);
+    text += ": {\n  readonly requires: " + JSON.stringify(requirement) + ";\n  ";
+    @call@();
+    text += ": @result@;\n  check";
+    @check@();
+    text += ": @modifier@ [" + @tuple@.join(", ") + "];\n};\n";
+  }
+  return { extension: ".ts", @text@, mappings };
+}

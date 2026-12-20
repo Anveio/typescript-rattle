@@ -1,0 +1,308 @@
+
+-- The first section uses the expression and guard proofs in runtime.antt.in.
+-- Both directions cover arbitrary-depth finite terms, including lazy branches.
+pub evaluation : (m : Mode) (t : Term) →
+  (Safe m t → Returns m t (meaning t)) ×
+  ((n : ℕ) → Returns m t n → Safe m t × (n ≡ meaning t))
+evaluation m t = (totalOnSafe m t, sound m t)
+
+-- This is the bridge to the final BigInt -> Number coercion. Contract
+-- expressions may grow without bound, but a successful body cannot.
+pub safeRange : (t : Term) → Safe body t → meaning t ≤ 4294967295
+safeRange (leaf k) h = h
+safeRange (binary plus x y) (hx,hy,h) = h
+safeRange (binary minus x y) (hx,hy,h) = h.1
+safeRange (binary times x y) (hx,hy,h) = h
+safeRange (branch yes x y) h = safeRange x h
+safeRange (branch no x y) h = safeRange y h
+
+-- COMPARISON
+
+abbrev complement : Bit → Bit
+complement yes = no
+complement no = yes
+
+abbrev guard : Bit → Bit
+guard b = $guard
+
+pub guardComplement : (b : Bit) → guard b ≡ complement b
+guardComplement b = λ i. complement b
+
+-- Build a list of truth values from arbitrary clauses under one environment.
+-- A first rejection reports the index; later clauses cannot change it.
+pub data Checks : Type 0 where
+  finish : Checks
+  checkClause : Guards → Bit → Checks → Checks
+pub data Decision : Type 0 where
+  success : Decision
+  failure : ℕ → Decision
+abbrev after : Bit → ℕ → Decision → Decision
+after no i later = failure i
+after yes i later = later
+
+abbrev loop : Checks → ℕ → Decision
+loop finish i = success
+loop (checkClause gs b cs) i = after (verdict (skip gs) b) i (loop cs (i + 1))
+
+abbrev firstFalse : Checks → ℕ → Decision
+firstFalse finish i = success
+firstFalse (checkClause gs b cs) i = after (implies gs b) i (firstFalse cs (i + 1))
+
+pub enforceFirst : (cs : Checks) (n : ℕ) → loop cs n ≡ firstFalse cs n
+enforceFirst finish n = λ i. success
+enforceFirst (checkClause gs b cs) n =
+  λ i. after (guardsCorrect gs b i) n (enforceFirst cs (n + 1) i)
+
+-- Words are sequences of UTF-16 code units, not JS identifiers.
+pub data Word : Type 0 where
+  empty : Word
+  ch : ℕ → Word → Word
+abbrev cat : Word → Word → Word
+cat empty b = b
+cat (ch x a) b = ch x (cat a b)
+
+-- Normalized JS number classes. 'fraction' is nonintegral but inside
+-- both numeric bounds; 'outside' covers NaN, infinity and negative values.
+pub data Input : Type 0 where
+  natural : ℕ → Input
+  fraction outside : Input
+abbrev Valid : Input → Type 0
+Valid (natural n) = n ≤ 4294967295
+Valid fraction = 0 < 0
+Valid outside = 0 < 0
+abbrev Pass : Input → Type 0
+Pass (natural n) = ($sign) × (n $argop $argmax)
+Pass fraction = $fraction
+Pass outside = 0 < 0
+
+pub inputRange : (x : Input) → (Pass x → Valid x) × (Valid x → Pass x)
+inputRange (natural n) = (λ p. fits n p.1, λ h. (omega, admits n h))
+inputRange fraction = (λ h. omega, λ h. omega)
+inputRange outside = (λ h. h, λ h. h)
+
+-- Arity is checked before binding. Rows are parameter names zipped with
+-- arguments in order on the equal-length path. Stores retain all writes.
+pub data Rows : Type 0 where
+  nilRows : Rows
+  row : Word → Input → Rows → Rows
+pub data Store : Type 0 where
+  blank : Store
+  write : Word → ℕ → Store → Store
+abbrev num : Input → ℕ
+num (natural n) = n
+num fraction = 0
+num outside = 0
+abbrev bindRows : Rows → Store
+bindRows nilRows = blank
+bindRows (row k v xs) = write $key $val (bindRows xs)
+abbrev expected : Rows → Store
+expected nilRows = blank
+expected (row k v xs) = write k (num v) (expected xs)
+abbrev Every : (Input → Type 0) → Rows → Type 0
+Every f nilRows = 0 ≤ 0
+Every f (row k v xs) = f v × Every f xs
+
+binding : (xs : Rows) → bindRows xs ≡ expected xs
+binding nilRows = λ i. blank
+binding (row k v xs) = λ i. write k (num v) (binding xs i)
+
+validRows : (xs : Rows) → Every Pass xs → Every Valid xs
+validRows nilRows h = h
+validRows (row k v xs) (p,ps) = ((inputRange v).0 p, validRows xs ps)
+passRows : (xs : Rows) → Every Valid xs → Every Pass xs
+passRows nilRows h = h
+passRows (row k v xs) (p,ps) = ((inputRange v).1 p, passRows xs ps)
+
+-- P and Q are arbitrary pre/post predicates. Calling the wrong one changes
+-- the theorem even if both happen to be true on a particular sample.
+abbrev Inputs : ℕ → ℕ → Rows → (Store → Type 0) → (Store → Type 0) → Type 0
+Inputs n m xs P Q = ($arity) × Every Pass xs × $pre (bindRows xs)
+abbrev Accept : ℕ → ℕ → Rows → (Store → Type 0) → Type 0
+Accept n m xs P = (n ≡ m) × Every Valid xs × P (expected xs)
+inputsSound : (n m : ℕ) (xs : Rows) (P Q : Store → Type 0) →
+  Inputs n m xs P Q → Accept n m xs P
+inputsSound n m xs P Q (a,ps,p) =
+  (arity n m a, validRows xs ps, coe 0 1 (i. P (binding xs i)) p)
+inputsComplete : (n m : ℕ) (xs : Rows) (P Q : Store → Type 0) →
+  Accept n m xs P → Inputs n m xs P Q
+inputsComplete n m xs P Q (a,ps,p) =
+  (a, passRows xs ps, coe 1 0 (i. P (binding xs i)) p)
+pub inputAgreement : (n m : ℕ) (xs : Rows) (P Q : Store → Type 0) →
+  ((Inputs n m xs P Q → Accept n m xs P) × (Accept n m xs P → Inputs n m xs P Q)) ×
+  (bindRows xs ≡ expected xs)
+inputAgreement n m xs P Q = ((inputsSound n m xs P Q, inputsComplete n m xs P Q), binding xs)
+
+-- After inputs, evaluate with checked arithmetic, bind "result", check
+-- postconditions on that binding, and return the exact number.
+abbrev Run : Type 0 → Term → (ℕ → Type 0) → (ℕ → Type 0) → ℕ → Type 0
+Run input t P Q z = input × ((n : ℕ) × Returns $mode t n × $post $answer × (z ≡ $ret))
+
+runSound : (input : Type 0) (t : Term) (P Q : ℕ → Type 0) (z : ℕ) →
+  Run input t P Q z → input × Safe body t × Q (meaning t) × (z ≡ meaning t) × (z ≤ 4294967295)
+runSound input t P Q z (ok,(n,r,q,p)) =
+  (ok, (sound body t n r).0,
+   coe 0 1 (i. Q ((sound body t n r).1 i)) q,
+   coe 0 1 (i. z ≡ (sound body t n r).1 i) p,
+   coe 1 0 (i. p i ≤ 4294967295)
+     (coe 1 0 (i. (sound body t n r).1 i ≤ 4294967295) (safeRange t (sound body t n r).0)))
+runComplete : (input : Type 0) (t : Term) (P Q : ℕ → Type 0) →
+  input → Safe body t → Q (meaning t) → Run input t P Q (meaning t)
+runComplete input t P Q ok s q = (ok, (meaning t, totalOnSafe body t s, q, λ i. meaning t))
+
+pub callAgreement : (input : Type 0) (t : Term) (P Q : ℕ → Type 0) →
+  ((z : ℕ) → Run input t P Q z → input × Safe body t × Q (meaning t) × (z ≡ meaning t) × (z ≤ 4294967295)) ×
+  (input → Safe body t → Q (meaning t) → Run input t P Q (meaning t))
+callAgreement input t P Q = (runSound input t P Q, runComplete input t P Q)
+
+pub data Checked : Type 0 where
+  reject : Checked
+  checked : Bit → Rows → Checked
+abbrev checkResult : Bit → Rows → Checked
+checkResult no xs = $checkFail
+checkResult yes xs = checked $checkFreeze xs
+pub checkAgreement : (xs : Rows) →
+  (checkResult no xs ≡ reject) × (checkResult yes xs ≡ checked yes xs)
+checkAgreement xs = (λ i. reject, λ i. checked yes xs)
+
+pub data Meta : Type 0 where
+  done : Meta
+  clause : Word → Meta → Meta
+abbrev clauseText : Word → Word
+clauseText w = $text
+pub textProjection : (w : Word) → clauseText w ≡ w
+textProjection w = λ i. w
+abbrev tailText : Meta → Word
+tailText done = empty
+tailText (clause w ms) = cat $sep (cat (clauseText w) (tailText ms))
+abbrev tailSpec : Meta → Word
+tailSpec done = empty
+tailSpec (clause w ms) = cat [[ && ]] (cat w (tailSpec ms))
+tailSound : (ms : Meta) → tailText ms ≡ tailSpec ms
+tailSound done = λ i. empty
+tailSound (clause w ms) = λ i. cat [[ && ]] (cat w (tailSound ms i))
+
+pub data API : Type 0 where
+  exposed : Bit → ℕ → ℕ → Word → API
+abbrev bound : ℕ → ℕ → Meta → API
+bound f g done = exposed $bindFreeze f g empty
+bound f g (clause w ms) = exposed $bindFreeze f g (cat (clauseText w) (tailText ms))
+abbrev metadata : Meta → Word
+metadata done = empty
+metadata (clause w ms) = cat w (tailSpec ms)
+pub bindingAPI : (f g : ℕ) (ms : Meta) → bound f g ms ≡ exposed yes f g (metadata ms)
+bindingAPI f g done = λ i. exposed yes f g empty
+bindingAPI f g (clause w ms) = λ i. exposed yes f g (cat w (tailSound ms i))
+
+-- The loader semantics retain externally visible instructions. 'name' is
+-- the export name. The arbitrary natural f is the identity of the entire
+-- definition, including its body. No equality of characteristic test data
+-- is used to identify functions.
+pub data Definitions : Type 0 where
+  stopDefs : Definitions
+  defn : Word → ℕ → Definitions → Definitions
+pub data Entry : Type 0 where
+  mapping : Word → ℕ → Entry
+pub data Entries : Type 0 where
+  stopEntries : Entries
+  item : Entry → Entries → Entries
+
+abbrev mapEntry : Word → ℕ → Entry
+mapEntry k f = mapping $binding f
+pub bindingName : (k : Word) (f : ℕ) → mapEntry k f ≡ mapping k f
+bindingName k f = λ i. mapping k f
+
+abbrev keys : Definitions → Entries
+keys stopDefs = stopEntries
+keys (defn k f fs) = item (mapEntry k f) (keys fs)
+abbrev exports : Definitions → Entries
+exports stopDefs = stopEntries
+exports (defn k f fs) = item (mapping k f) (exports fs)
+keysExact : (fs : Definitions) → keys fs ≡ exports fs
+keysExact stopDefs = λ i. stopEntries
+keysExact (defn k f fs) = λ i. item (bindingName k f i) (keysExact fs i)
+
+-- The namespace and anchored terminal extension specify the registered
+-- hook; the callback's result depends on the observed parse of that path.
+pub data BunFilter : Type 0 where
+  hook : Word → Word → BunFilter
+pub registration : hook $ns $suffix ≡ hook [[file]] [[.rt]]
+registration = λ i. hook [[file]] [[.rt]]
+
+pub data Bundle : Type 0 where
+  bundle : Word → Word → Word → Entries → Bundle
+abbrev bundleAt : Word → (Word → Word → Definitions) → Bundle
+bundleAt p parse = bundle p $encoding $loader (keys (parse p $encoding))
+pub bunLoads : (p : Word) (parse : Word → Word → Definitions) →
+  bundleAt p parse ≡ bundle p [[utf8]] [[object]] (exports (parse p [[utf8]]))
+bunLoads p parse = λ i. bundle p [[utf8]] [[object]] (keysExact (parse p [[utf8]]) i)
+
+-- Renderer traces retain literal text, JSON payloads, and references.
+-- useBind p u q prints p + JSON.stringify(u) + q. Each definition line
+-- carries the serialized definition, and the export line carries its name.
+pub data Lines : Type 0 where
+  endLines : Lines
+  useBind : Word → Word → Word → Lines → Lines
+  declaration : Word → ℕ → Word → ℕ → Word → Lines → Lines
+  alias : Word → ℕ → Word → Word → Word → Lines → Lines
+abbrev emitLines : Definitions → ℕ → Lines
+emitLines stopDefs n = endLines
+emitLines (defn k f fs) n =
+  declaration $entry n $assignment f $lineEnd
+    (alias $exported $idx $as k $exportEnd (emitLines fs (n + 1)))
+abbrev expectedLines : Definitions → ℕ → Lines
+expectedLines stopDefs n = endLines
+expectedLines (defn k f fs) n =
+  declaration [[const f]] n [[ = bind(]] f [[);]]
+    (alias [[export { f]] n [[ as ]] k [[ };]] (expectedLines fs (n + 1)))
+pub lineAgreement : (fs : Definitions) (n : ℕ) → emitLines fs n ≡ expectedLines fs n
+lineAgreement stopDefs n = λ i. endLines
+lineAgreement (defn k f fs) n = λ i.
+  declaration [[const f]] n [[ = bind(]] f [[);]]
+    (alias [[export { f]] n [[ as ]] k [[ };]] (lineAgreement fs (n + 1) i))
+
+pub data NodeResult : Type 0 where
+  forward : Word → ℕ → NodeResult
+  deliver : Word → Word → Word → Bit → Word → Lines → NodeResult
+
+abbrev outcome : Bit → Word → Word → ℕ → (Word → Word → Definitions) → NodeResult
+outcome yes u r c parse = forward u c
+outcome no u r c parse = deliver u $nodeEncoding $nodeFormat $short $newline
+  (useBind $intro r $introEnd (emitLines (parse u $nodeEncoding) 0))
+
+abbrev loadSpec : Bit → Bit → Word → Word → ℕ → (Word → Word → Definitions) → NodeResult
+loadSpec no b u r c parse = forward u c
+loadSpec yes no u r c parse = forward u c
+loadSpec yes yes u r c parse = deliver u [[utf8]] [[module]] yes [[\n]]
+  (useBind [[import { bind } from ]] r [[;]] (expectedLines (parse u [[utf8]]) 0))
+
+-- The two bits are observations of the file scheme and .rt pathname.
+-- The second observation is only relevant if the scheme is accepted.
+abbrev delegates : Bit → Bit → Bit
+-- DELEGATE
+
+pub nodeLoads : (a b : Bit) (u r : Word) (c : ℕ) (parse : Word → Word → Definitions) →
+  outcome (delegates a b) u r c parse ≡ loadSpec a b u r c parse
+nodeLoads no no u r c parse = λ i. forward u c
+nodeLoads no yes u r c parse = λ i. forward u c
+nodeLoads yes no u r c parse = λ i. forward u c
+nodeLoads yes yes u r c parse = λ i. deliver u [[utf8]] [[module]] yes [[\n]]
+  (useBind [[import { bind } from ]] r [[;]] (lineAgreement (parse u [[utf8]]) 0 i))
+
+-- The allowlist is built by resolving each module URL relative to the
+-- adapter. Resolution need not be injective, but the exact argument is fixed.
+abbrev modulePath : (Word → Word → Word) → Word → Word → Word
+modulePath resolve base name = resolve (cat $prefix (cat name $ext)) base
+pub pathAgreement : (resolve : Word → Word → Word) (base name : Word) →
+  modulePath resolve base name ≡ resolve (cat [[./mapper/]] (cat name [[.ts]])) base
+pathAgreement resolve base name = λ i. resolve (cat [[./mapper/]] (cat name [[.ts]])) base
+
+pub data Bootstrap : Type 0 where
+  defer : Word → ℕ → Bootstrap
+  strip : Word → Word → Word → Word → Bit → Bootstrap
+abbrev bootstrap : Bit → Word → ℕ → Bootstrap
+bootstrap no u c = $outside
+bootstrap yes u c = $inside
+pub stripAgreement : (u : Word) (c : ℕ) →
+  (bootstrap no u c ≡ defer u c) ×
+  (bootstrap yes u c ≡ strip u [[utf8]] u [[module]] yes)
+stripAgreement u c = (λ i. defer u c, λ i. strip u [[utf8]] u [[module]] yes)

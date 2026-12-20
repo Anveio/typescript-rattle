@@ -1,0 +1,187 @@
+-- Primitive JavaScript operators for this typed fragment. Every comparison
+-- is against a one-character primitive string; all integer literals are exact.
+pub data Op : Type 0 where
+  lt le eq ge gt : Op
+pub data Bool : Type 0 where
+  yes no : Bool
+abbrev same : Op → Op → Bool
+same lt lt = yes
+same le le = yes
+same eq eq = yes
+same ge ge = yes
+same gt gt = yes
+same _ _ = no
+abbrev orElse : Bool → Bool → Bool
+orElse yes y = yes
+orElse no y = y
+abbrev branch : {T : Type 0} → Bool → T → T → T
+branch yes x y = x
+branch no x y = y
+pub data Condition : Type 0 where
+  never : Condition
+  is : Op → Condition
+  either : Condition → Condition → Condition
+  negate : Condition → Condition
+abbrev test : Condition → Op → Bool
+test never op = no
+test (is x) op = same x op
+test (either p q) op = orElse (test p op) (test q op)
+test (negate p) op = branch (test p op) no yes
+pub data IntExpr : Type 0 where
+  int : ℕ → IntExpr
+  offset : IntExpr
+  conditional : Condition → IntExpr → IntExpr → IntExpr
+abbrev number : IntExpr → ℕ → Op → ℕ
+number (int n) s op = n
+number offset s op = s
+number (conditional p a b) s op = branch (test p op) (number a s op) (number b s op)
+
+-- The AST of a throw constructs a fresh error with an observable class,
+-- exact primitive message and source offset. Stack formatting is external.
+pub data Class : Type 0 where
+  error syntaxError : Class
+pub data Failure : Type 0 where
+  raise : Class → Word → ℕ → Failure
+pub data Throw : Type 0 where
+  construct : Class → Text → IntExpr → Throw
+abbrev runThrow : Throw → ℕ → Word → Failure
+runThrow (construct c msg pos) s m = raise c (evaluate msg m empty) (number pos s eq)
+abbrev syntaxCode : Throw
+syntaxCode = $syntax
+abbrev errorCode : Throw
+errorCode = $proof
+pub syntaxFailure : (s : ℕ) (m : Word) →
+  runThrow syntaxCode s m ≡ raise syntaxError m s
+syntaxFailure s m = λ i. raise syntaxError m s
+pub proverFailure : (s : ℕ) (m : Word) →
+  runThrow errorCode s m ≡ raise error m s
+proverFailure s m = λ i. raise error m s
+
+-- Missing and explicitly undefined are observationally equal after get.
+-- A denotes any non-undefined value, including false, null or an object.
+-- An exceptional get must propagate the exact thrown value. Its argument
+-- is observed too, including when table results coincide at distinct keys.
+pub data Read (A E : Type 0) : Type 0 where
+  missing storedUndefined : Read A E
+  found : A → Read A E
+  threw : E → Read A E
+pub data Outcome (A E : Type 0) : Type 0 where
+  value : A → Outcome A E
+  undef : Outcome A E
+  failed : Failure → Outcome A E
+  propagated : E → Outcome A E
+pub data Search : Type 0 where
+  readThen : Text → Bool → IntExpr → Text → Search
+abbrev searchCode : Search
+searchCode = $lookup
+abbrev readKey : Search → Word → Word
+readKey (readThen k cond pos msg) w = evaluate k w empty
+abbrev onRead : (A E : Type 0) → Bool → Failure → Read A E → Outcome A E
+onRead A E c f missing = branch c (failed f) undef
+onRead A E c f storedUndefined = branch c (failed f) undef
+onRead A E c f (found x) = branch c (value x) (failed f)
+onRead A E c f (threw t) = propagated t
+abbrev search : (A E : Type 0) → Search → Word → ℕ → Read A E → Outcome A E
+search A E (readThen k cond pos msg) name s r =
+  onRead A E cond (runThrow errorCode (number pos s eq) (evaluate msg name empty)) r
+
+abbrev expectedMiss : Word → ℕ → Failure
+expectedMiss key s = raise error (cat $message key) s
+abbrev expectedRead : (A E : Type 0) → Word → ℕ → Read A E → Outcome A E
+expectedRead A E key s missing = failed (expectedMiss key s)
+expectedRead A E key s storedUndefined = failed (expectedMiss key s)
+expectedRead A E key s (found x) = value x
+expectedRead A E key s (threw t) = propagated t
+pub lookupBehavior : (A E : Type 0) (key : Word) (s : ℕ) (r : Read A E) →
+  (readKey searchCode key ≡ key) × (search A E searchCode key s r ≡ expectedRead A E key s r)
+lookupBehavior A E key s missing = (λ i. key, λ i. failed (expectedMiss key s))
+lookupBehavior A E key s storedUndefined = (λ i. key, λ i. failed (expectedMiss key s))
+lookupBehavior A E key s (found x) = (λ i. key, λ i. value x)
+lookupBehavior A E key s (threw t) = (λ i. key, λ i. propagated t)
+
+-- Stateful callbacks. S includes all observable state, including prior
+-- calls. The rejected case preserves the state at the point of throw and
+-- the arbitrary exception E. Actions after that point do not run.
+pub data Reply (S E : Type 0) : Type 0 where
+  ok : S → Reply S E
+  rejected : S → E → Reply S E
+pub data Trace (A S E : Type 0) : Type 0 where
+  done : S → Trace A S E
+  interrupted : S → E → Trace A S E
+  called : A → A → ℕ → Trace A S E → Trace A S E
+abbrev resume : {A S E : Type 0} → Reply S E → (S → Trace A S E) → Trace A S E
+resume (ok s) k = k s
+resume (rejected s e) k = interrupted s e
+pub data Side : Type 0 where
+  first second : Side
+abbrev get : {A : Type 0} → Side → A → A → A
+get first a b = a
+get second a b = b
+pub data Actions : Type 0 where
+  stop : Actions
+  when : Condition → Actions → Actions → Actions
+  send : Side → Side → IntExpr → Actions → Actions
+abbrev run : (A S E : Type 0) → Actions → Op → A → A →
+  (S → A → A → ℕ → Reply S E) → S → Trace A S E
+run A S E stop op a b f s = done s
+run A S E (when p yesCode noCode) op a b f s =
+  branch (test p op) (run A S E yesCode op a b f s) (run A S E noCode op a b f s)
+run A S E (send l r gap rest) op a b f s =
+  called (get l a b) (get r a b) (number gap 0 op)
+    (resume (f s (get l a b) (get r a b) (number gap 0 op)) (run A S E rest op a b f))
+
+-- The specification is independent of the extracted tests and argument
+-- order. Equality has two calls iff the first call returns normally.
+abbrev one : {A S E : Type 0} → A → A → ℕ → (S → A → A → ℕ → Reply S E) → S → Trace A S E
+one a b gap f s = called a b gap (resume (f s a b gap) (λ q. done q))
+abbrev expected : (A S E : Type 0) → Op → A → A → (S → A → A → ℕ → Reply S E) → S → Trace A S E
+expected A S E lt a b f s = one a b 1 f s
+expected A S E le a b f s = one a b 0 f s
+expected A S E gt a b f s = one b a 1 f s
+expected A S E ge a b f s = one b a 0 f s
+expected A S E eq a b f s = called a b 0 (resume (f s a b 0) (one b a 0 f))
+abbrev boundCode : Actions
+boundCode = $actions
+pub boundTrace : (A S E : Type 0) (op : Op) (a b : A) (f : S → A → A → ℕ → Reply S E) (s : S) →
+  run A S E boundCode op a b f s ≡ expected A S E op a b f s
+boundTrace A S E lt a b f s = λ i. expected A S E lt a b f s
+boundTrace A S E le a b f s = λ i. expected A S E le a b f s
+boundTrace A S E eq a b f s = λ i. expected A S E eq a b f s
+boundTrace A S E ge a b f s = λ i. expected A S E ge a b f s
+boundTrace A S E gt a b f s = λ i. expected A S E gt a b f s
+
+-- Select the first return reached, substitute the input operator token
+-- and evaluate the actual associativity of the string-expression tree.
+pub data Render : Type 0 where
+  text : Text → Render
+  inputOp : Render
+  concat : Render → Render → Render
+  decide : Condition → Render → Render → Render
+abbrev glyph : Op → ℕ
+glyph lt = 60
+glyph le = 8804
+glyph eq = 8801
+glyph ge = 8805
+glyph gt = 62
+abbrev lower : Render → Op → Text
+lower (text t) op = t
+lower inputOp op = literal (ch (glyph op) empty)
+lower (concat x y) op = plus (lower x op) (lower y op)
+lower (decide p x y) op = branch (test p op) (lower x op) (lower y op)
+abbrev renderCode : Render
+renderCode = $render
+abbrev relation : Word → ℕ → Word → Word
+relation a c b = cat a (ch 32 (ch c (ch 32 (cat b empty))))
+abbrev wanted : Op → Word → Word → Word
+wanted lt a b = relation a 60 b
+wanted le a b = relation a 8804 b
+wanted eq a b = relation a 8801 b
+wanted ge a b = relation b 8804 a
+wanted gt a b = relation b 60 a
+pub propositionText : (op : Op) (a b : Word) →
+  evaluate (lower renderCode op) a b ≡ wanted op a b
+propositionText lt a b = exactText (lower renderCode lt) a b
+propositionText le a b = exactText (lower renderCode le) a b
+propositionText eq a b = exactText (lower renderCode eq) a b
+propositionText ge a b = exactText (lower renderCode ge) a b
+propositionText gt a b = exactText (lower renderCode gt) a b

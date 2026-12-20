@@ -1,0 +1,171 @@
+-- Arbitrary finite parser trees. Names are opaque identifiers and the
+-- environment is a total observation for every key, including absent keys.
+-- Conditions are indexed by opaque identifiers. observe models the imported
+-- comparison contract at the same environment, including exceptions.
+pub data Mode : Type 0 where
+  checked contract : Mode
+pub data Bit : Type 0 where
+  yes no : Bit
+pub data Option : Type 0 where
+  absent : Option
+  present : ℕ → Option
+pub data Exit : Type 0 where
+  number : ℕ → Exit
+  missing : ℕ → Exit
+  underflow overflow : Exit
+pub data Choice : Type 0 where
+  takeYes takeNo : Choice
+  raised : Exit → Choice
+pub data Op : Type 0 where
+  plus minus times : Op
+pub data Term : Type 0 where
+  literal : ℕ → Term
+  variable : ℕ → Term
+  branch : ℕ → Term → Term → Term
+  binary : Op → Term → Term → Term
+abbrev Env : Type 0
+Env = ℕ → Option
+abbrev Observe : Type 0
+Observe = Mode → ℕ → Choice
+
+abbrev lt : ℕ → ℕ → Bit
+lt zero zero = no
+lt zero (suc b) = yes
+lt (suc a) zero = no
+lt (suc a) (suc b) = lt a b
+abbrev Order : Bit → ℕ → ℕ → Type 0
+Order yes a b = a < b
+Order no a b = b ≤ a
+liftOrder : (d : Bit) (a b : ℕ) → Order d a b → Order d (suc a) (suc b)
+liftOrder yes a b p = omega
+liftOrder no a b p = omega
+pub ltCorrect : (a b : ℕ) → Order (lt a b) a b
+ltCorrect zero zero = omega
+ltCorrect zero (suc b) = omega
+ltCorrect (suc a) zero = omega
+ltCorrect (suc a) (suc b) = liftOrder (lt a b) a b (ltCorrect a b)
+
+-- Independent model. Arithmetic on naturals saturates subtraction; in a
+-- checked body a negative difference raises before any upper bound check.
+abbrev limit : Bit → ℕ → Exit
+limit yes n = number n
+limit no n = overflow
+abbrev bounded : Mode → ℕ → Exit
+bounded checked n = limit (lt n 4294967296) n
+bounded contract n = number n
+
+abbrev Size : Bit → ℕ → Type 0
+Size yes n = n ≤ 4294967295
+Size no n = 4294967295 < n
+sizeLemma : (d : Bit) (n : ℕ) → Order d n 4294967296 → Size d n
+sizeLemma yes n h = omega
+sizeLemma no n h = omega
+pub sizeCorrect : (n : ℕ) → Size (lt n 4294967296) n
+sizeCorrect n = sizeLemma (lt n 4294967296) n (ltCorrect n 4294967296)
+
+abbrev minusExit : Bit → Exit → Exit
+minusExit yes ok = underflow
+minusExit no ok = ok
+abbrev arithmetic : Mode → Op → ℕ → ℕ → Exit
+arithmetic m plus a b = bounded m (a + b)
+arithmetic m times a b = bounded m (a * b)
+arithmetic contract minus a b = number (a - b)
+arithmetic checked minus a b = minusExit (lt a b) (bounded checked (a - b))
+
+-- Source operations, including the conditional in the subtraction case.
+abbrev clip : Bit → ℕ → ℕ → ℕ
+clip yes a b = $zero
+clip no a b = a - b
+abbrev finish : Mode → ℕ → Exit
+finish checked n = limit (lt n $ceiling) n
+finish contract n = number n
+abbrev act : Mode → Op → ℕ → ℕ → Exit
+act m plus a b = finish m ($sum)
+act m times a b = finish m ($product)
+act contract minus a b = finish contract (clip (lt a b) a b)
+act checked minus a b = minusExit ($under) (finish checked (clip (lt a b) a b))
+
+clipSound : (d : Bit) (a b : ℕ) → Order d a b → clip d a b ≡ a - b
+clipSound yes a b p = omega
+clipSound no a b p = λ i. a - b
+pub actSound : (m : Mode) (op : Op) (a b : ℕ) → act m op a b ≡ arithmetic m op a b
+actSound checked plus a b = λ i. bounded checked (a + b)
+actSound checked times a b = λ i. bounded checked (a * b)
+actSound contract plus a b = λ i. number (a + b)
+actSound contract times a b = λ i. number (a * b)
+actSound checked minus a b = λ i. minusExit (lt a b) (bounded checked (clipSound (lt a b) a b (ltCorrect a b) i))
+actSound contract minus a b = λ i. number (clipSound (lt a b) a b (ltCorrect a b) i)
+
+-- The direct translation sequences left and right operands with a
+-- continuation. Errors discard that continuation, including later reads.
+abbrev bind : Exit → (ℕ → Exit) → Exit
+bind (number a) f = f a
+bind (missing k) f = missing k
+bind underflow f = underflow
+bind overflow f = overflow
+
+abbrev read : Option → ℕ → Exit
+read absent k = $absent
+read (present v) k = $present
+abbrev select : Choice → Exit → Exit → Exit
+select takeYes l r = $yes
+select takeNo l r = $no
+select (raised e) l r = e
+abbrev run : Env → Observe → Mode → Term → Exit
+run env observe m (literal n) = number $literal
+run env observe m (variable k) = read (env k) k
+run env observe m (branch c l r) =
+  select (observe m c) (run env observe m l) (run env observe m r)
+run env observe m (binary op l r) =
+  bind (run env observe m $first) (λ a. bind (run env observe m $second) (λ b. act m op a b))
+
+-- The specification handles both operand outcomes by exhaustive cases.
+-- When both fail it always selects the first failure, not the last one.
+abbrev combine : Mode → Op → Exit → Exit → Exit
+combine m op (missing k) y = missing k
+combine m op underflow y = underflow
+combine m op overflow y = overflow
+combine m op (number a) (missing k) = missing k
+combine m op (number a) underflow = underflow
+combine m op (number a) overflow = overflow
+combine m op (number a) (number b) = arithmetic m op a b
+abbrev lookup : Option → ℕ → Exit
+lookup absent k = missing k
+lookup (present v) k = number v
+abbrev chosen : Choice → Exit → Exit → Exit
+chosen takeYes l r = l
+chosen takeNo l r = r
+chosen (raised e) l r = e
+abbrev intended : Env → Observe → Mode → Term → Exit
+intended env observe m (literal n) = number n
+intended env observe m (variable k) = lookup (env k) k
+intended env observe m (branch c l r) =
+  chosen (observe m c) (intended env observe m l) (intended env observe m r)
+intended env observe m (binary op l r) =
+  combine m op (intended env observe m l) (intended env observe m r)
+
+pub exactRead : (v : Option) (k : ℕ) → read v k ≡ lookup v k
+exactRead absent k = λ i. missing k
+exactRead (present v) k = λ i. number v
+pub lazyChoice : (c : Choice) (l r : Exit) → select c l r ≡ chosen c l r
+lazyChoice takeYes l r = λ i. l
+lazyChoice takeNo l r = λ i. r
+lazyChoice (raised e) l r = λ i. e
+pub sequence : (m : Mode) (op : Op) (x y : Exit) →
+  bind x (λ a. bind y (λ b. act m op a b)) ≡ combine m op x y
+sequence m op (missing k) y = λ i. missing k
+sequence m op underflow y = λ i. underflow
+sequence m op overflow y = λ i. overflow
+sequence m op (number a) (missing k) = λ i. missing k
+sequence m op (number a) underflow = λ i. underflow
+sequence m op (number a) overflow = λ i. overflow
+sequence m op (number a) (number b) = actSound m op a b
+
+pub evaluatorAgreement : (env : Env) (observe : Observe) (m : Mode) (t : Term) →
+  run env observe m t ≡ intended env observe m t
+evaluatorAgreement env observe m (literal n) = λ i. number n
+evaluatorAgreement env observe m (variable k) = exactRead (env k) k
+evaluatorAgreement env observe m (branch c l r) = λ i. lazyChoice (observe m c)
+  (evaluatorAgreement env observe m l i) (evaluatorAgreement env observe m r i) i
+evaluatorAgreement env observe m (binary op l r) = λ i. sequence m op
+  (evaluatorAgreement env observe m l i) (evaluatorAgreement env observe m r i) i

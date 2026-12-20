@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.mapper.json",
+  "include": ["mapper/**/*.ts", "register.ts", "formal/bodies/**/*.ts"]
+}

@@ -1,0 +1,1510 @@
+{
+  "scope": {
+    "wholeProgramVerified": false,
+    "directRattle": 4,
+    "conditionalTypeScript": 78,
+    "moduleStartup": "Imports, binding and hook order under standard module resolution and successful host calls.",
+    "stream": "One ordered UTF-8 framed reply per accepted request with original ID, given correct decoder events, serialization and writes."
+  },
+  "hashes": {
+    "mapper/bounds.rt": "be97f8b120aed0a0c5a85e98f01124562a3b4ca5dfad1af51e59b36b37ee5b57",
+    "mapper/generate.ts": "465eca9a10db8e079272533d75b2d35c44cea287ba35899224f872a309571113",
+    "mapper/index.ts": "f90c017c41ecb6c6215106c43d91145fd2bedfbbcbf04e7c8accce1fbfb8d199",
+    "mapper/interface.ts": "daa6f2261605fe0f4998733b5029608a21734175317b32a6bfe16ced99cf344e",
+    "mapper/proof.ts": "fe8ffd1206d09bfa333d0a08c01ef35a050f6d667f4a54593134807b292cc017",
+    "mapper/rules.ts": "d06c300c4a097daf66fc94ba0a0176781743aed8bbf3966162d9dd10f2b50e6c",
+    "mapper/runtime.ts": "56cf35ce011dd57e9e95d96392a3b5c21af258f7e5156c2d7904561a46c43021",
+    "mapper/spans.rt": "49d84a7715677c9d119e0074dfa5532270483db0bb2ffaa535c6255c4262627e",
+    "register.ts": "8c387bb9498d3f89eb006b8a95fdeb15ad02fd933da06c2b82d743e7ed6092a9"
+  },
+  "modules": {
+    "bounds": {
+      "decls": 22,
+      "proofHash": "c55845a5c057af6702be5c6e807031806fb122d51a6c81a0a0efb8b083a62dd0"
+    },
+    "spans": {
+      "decls": 12,
+      "proofHash": "518d0af4fe80650cc128b6d4ac224e00370f614a364c4a4175a7caf4e626d21b"
+    },
+    "generation": {
+      "decls": 37,
+      "proofHash": "5cc17b33e2a21ab6a2082e66f2257884f97023c1db22c205c576ad0e30dc8bf7"
+    },
+    "dispatch": {
+      "decls": 18,
+      "proofHash": "02409082121f9d8c2afbd858152c95613c8d847f02955a22ba32cc68fa2b76d8"
+    },
+    "parser": {
+      "decls": 81,
+      "proofHash": "fb7baf0f2118f7d28596830b76329ef8e03abbdbf47bf89e12de8226b80ee2d5"
+    },
+    "runtime": {
+      "decls": 108,
+      "proofHash": "029900dcd4b0345557355fab891eee12c91f800d8af9eb6bcc36854a5b816c74"
+    },
+    "prover": {
+      "decls": 118,
+      "proofHash": "0453d5efe3533df067baa09b253d17f707ca478444b4930ddaa60a166476de4a"
+    },
+    "projections": {
+      "decls": 22,
+      "proofHash": "a82dd526c0e1cdff36a50b774dd5f2dd499227feaeb69034ebe1a39817465246"
+    },
+    "strings": {
+      "decls": 27,
+      "proofHash": "96fbf2a905a2ecd112c61309acfa6c98d29e9806e588751089d3269d4dd0f809"
+    },
+    "pairs": {
+      "decls": 21,
+      "proofHash": "e36b4d09584e434cd70a8db1dd99ee558e3412055325d3fce3c0a9d85c9007b6"
+    },
+    "predicates": {
+      "decls": 29,
+      "proofHash": "3fcc180d87b85674e30057beb76b7c1571ccfc554caaacd8381a7587cf296947"
+    },
+    "forward": {
+      "decls": 23,
+      "proofHash": "7b6b91ca37f1f071f6df59bb4e15293f9ec52cec77626440563c7d8c7b35d40a"
+    },
+    "operators": {
+      "decls": 56,
+      "proofHash": "5104ec7b0340241983eec0d335943ef262ee988e2791b1bf9606f7bfcca491c6"
+    },
+    "rpc": {
+      "decls": 258,
+      "proofHash": "660ff24c04d1981a657dcb9bf6feb3c3a769be04f165bfd0782844073f8329fb"
+    },
+    "state": {
+      "decls": 24,
+      "proofHash": "d191dad37055aa1b2369ec916b1fdd20ec67ebb6b6991c65dbcc11df560debc2"
+    },
+    "emit": {
+      "decls": 50,
+      "proofHash": "78bf75d7e828f6a913465eaef08fb5ee56f0aacbccadbb477be50a62a601f627"
+    },
+    "atoms": {
+      "decls": 62,
+      "proofHash": "ade6b51d4e0faa63615dd74644053bfb40aec7c3db802719aa7803ffbf7d6eb7"
+    },
+    "evaluate": {
+      "decls": 38,
+      "proofHash": "1dfaba0fce2ba0361716fc1130a494fdd5d83038af40e163763ae2acd57cb137"
+    },
+    "grammar": {
+      "decls": 44,
+      "proofHash": "0b009461cbdc4f89bd7aa0e3adec591a4a58ad6c8611cd47850b9903d14f387f"
+    },
+    "hooks": {
+      "decls": 59,
+      "proofHash": "1209b38de0b204460a5a41f2a0d84e8dfd2f12c6d492fa74213ec1c1b523f893"
+    },
+    "certify": {
+      "decls": 44,
+      "proofHash": "dd8070590f3a2286b6fcd602d93289a093663a3fe320b8ca7c37ecbae61e3915"
+    },
+    "stream": {
+      "decls": 11,
+      "proofHash": "a25160cf009a5fc948e61aba77bef816004e0f124453650a7271e26028be9eb6"
+    },
+    "startup": {
+      "decls": 29,
+      "proofHash": "fe638bbd82435fa6f5626d0238ecde0ff340390ee6d4c20c2d153ec310fb13a0"
+    }
+  },
+  "rejected": 257,
+  "failures": {
+    "startup": 11,
+    "stream": 6,
+    "projections": 10,
+    "strings": 9,
+    "pairs": 4,
+    "predicates": 8,
+    "forward": 6,
+    "operators": 14,
+    "rpc": 5,
+    "state": 9,
+    "emit": 9,
+    "atoms": 11,
+    "evaluate": 11,
+    "grammar": 17,
+    "hooks": 13,
+    "certify": 21,
+    "generation": 13,
+    "dispatch": 7,
+    "parser": 20,
+    "runtime": 17,
+    "prover": 36
+  },
+  "coverage": [
+    {
+      "file": "mapper/bounds.rt",
+      "line": 4,
+      "name": "relax_bound",
+      "bodyHash": "6576981291e9c2d79c0d75d11ca8d7393b03ec672031218fd246f53ab03a16d1",
+      "group": "bounds",
+      "goal": "obligation0",
+      "contract": "lower < current → result ≡ current and current ≤ lower → gap ≡ 0 → result ≡ lower and current ≤ lower → 0 < gap → lower < 4294967295 → result ≡ (lower + 1) and lower ≡ 4294967295 → 0 < gap → result ≡ 0",
+      "assumes": "gap ≤ 1",
+      "scope": "Rattle contract"
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 11,
+      "name": "diagnostic",
+      "bodyHash": "986df33a7f9b90ed4e3df84442b2ccdd1350dbd694e98467611e26bf69fca05f",
+      "group": "generation",
+      "goal": "diagnosticInside",
+      "contract": "A diagnostic fits in its source, preserves the error code and defaults invalid starts to zero.",
+      "assumes": "The clamp and remaining postconditions. Lengths fit u32.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "emit",
+        "goal": "diagnosticSlice",
+        "contract": "Uses the validated offset, saturates the match width at the remaining source size, and preserves code and message.",
+        "assumes": "Plain errors, standard JS primitive operations, UTF-16 lengths within u32 and the proven clamp and remaining contracts."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 23,
+      "name": "transform",
+      "bodyHash": "a4c4e63ca4fe5a9ff0237c2bb96f98217e5b21423bd3c86c61f077b9205ba74f",
+      "group": "generation",
+      "goal": "transformOrder",
+      "contract": "Every function emits both signatures and the readonly result tuple in order. Parse errors use 101.",
+      "assumes": "Stable parsed records, unique names, standard ordered array and map operations. The recognized declaration syntax and standard concatenation, escaping and decimal formatting.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "emit",
+        "goal": "declarationOrder",
+        "contract": "Emits a declaration for each input in order with both signatures, requirement metadata and readonly return tuple. Parse failure returns a diagnostic.",
+        "assumes": "Ordinary parser trees with dense arrays, standard map, forEach and join, typed payloads and the named child contracts. JSON string quoting and the captured rule text are trusted."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 33,
+      "name": "identifier",
+      "bodyHash": "9b630588f818af10a40da9b219bf62be62f630fb47b25a57e9ebe2b6b8613374",
+      "group": "generation",
+      "goal": "identifierMapping",
+      "contract": "Exact source and output offsets, widths, appended width and editor feature mask.",
+      "assumes": "Lexer supplies a valid identifier span in UTF-16 code units.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "emit",
+        "goal": "identifierSpan",
+        "contract": "Registers exact offsets and the original name width before adding that same name to the output.",
+        "assumes": "Ordinary parser trees with dense arrays, standard map, forEach and join, typed payloads and the named child contracts."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 39,
+      "name": "<anonymous>",
+      "bodyHash": "4ce4062fd5664c289ceba58b0499db0d9e164fa17993bcaf1c9e4d8b9daa5073",
+      "group": "generation",
+      "goal": "typeVariable",
+      "contract": "Uses the T prefix and original parameter index.",
+      "assumes": "The recognized declaration syntax and standard concatenation, escaping and decimal formatting.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "strings",
+        "goal": "typeName",
+        "contract": "For every decimal array index, emit exactly \"T\" followed by it and \"\".",
+        "assumes": "JS gives a primitive array index and its ordinary decimal conversion."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 40,
+      "name": "<anonymous>",
+      "bodyHash": "80a4bb2cf589cf6fba6b014831ef4e71004016bd75afd63289f0795da105ac15",
+      "group": "generation",
+      "goal": "keyBinding",
+      "contract": "Maps each parameter name to the type at the same index.",
+      "assumes": "Stable parsed records, unique names, standard ordered array and map operations.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "pairs",
+        "goal": "parameterType",
+        "contract": "Reads the name and matching index of the type vector.",
+        "assumes": "Ordinary dense ordered arrays, records with stable fields, primitive index conversion, the enclosing types or bind capture and tuple allocation."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 41,
+      "name": "operand",
+      "bodyHash": "fa0d79538db2afe60dfbf2b0076a7c18ddf13f8a25b85a5717b8c8c4653b8932",
+      "group": "generation",
+      "goal": "operandResolution",
+      "contract": "Renders a decimal literal or a bound type variable and rejects missing bindings.",
+      "assumes": "Stable parsed records, unique names, standard ordered array and map operations. The recognized declaration syntax and standard concatenation, escaping and decimal formatting.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "emit",
+        "goal": "termResolution",
+        "contract": "Resolves literal and variable operands or throws the specified error for an absent binding.",
+        "assumes": "Ordinary parser trees with dense arrays, standard map, forEach and join, typed payloads and the named child contracts."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 50,
+      "name": "<anonymous>",
+      "bodyHash": "9e6f2943734d624b732853f50bead8e879e5ab5da7d9312ab81ff16300195317",
+      "group": "generation",
+      "goal": "typeBound",
+      "contract": "Applies U32Arg to the current parameter even if the others are dynamic.",
+      "assumes": "The recognized declaration syntax and standard concatenation, escaping and decimal formatting.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "strings",
+        "goal": "u32Wrapper",
+        "contract": "For every UTF-16 payload, emit exactly \"U32Arg<\" followed by it and \">\".",
+        "assumes": "The map argument is a primitive JS string."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 60,
+      "name": "signature",
+      "bodyHash": "7d72786e4e953a4ccca4ac86a896fea637fa83fc4ed07865e3ad404d03acd238",
+      "group": "generation",
+      "goal": "signatureFields",
+      "contract": "Preserves field order and indices for every length. Intersects all argument checks.",
+      "assumes": "Stable parsed records, unique names, standard ordered array and map operations. The recognized declaration syntax and standard concatenation, escaping and decimal formatting.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "emit",
+        "goal": "signatureExpansion",
+        "contract": "Emits the argument list between the generic list and all intersected checks, for arbitrary parameters.",
+        "assumes": "Ordinary parser trees with dense arrays, standard map, forEach and join, typed payloads and the named child contracts."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 61,
+      "name": "<anonymous>",
+      "bodyHash": "8bcbc68e4bdd04e2f19317fbbe05fbca87901fc93d985eb0ae2842f074e26411",
+      "group": "generation",
+      "goal": "genericBinder",
+      "contract": "Emits a const numeric generic for the current type parameter.",
+      "assumes": "The recognized declaration syntax and standard concatenation, escaping and decimal formatting.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "strings",
+        "goal": "constBinder",
+        "contract": "For every UTF-16 payload, emit exactly \"const \" followed by it and \" extends number\".",
+        "assumes": "The map argument is a primitive JS string."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 62,
+      "name": "<anonymous>",
+      "bodyHash": "5b06956b861ff9bd2c42bcb6b519b9475a599b8b868a18e68d929fd7c714c79e",
+      "group": "generation",
+      "goal": "parameterSpan",
+      "contract": "Maps the current name with the matching type index and a separator only after the first field.",
+      "assumes": "Stable parsed records, unique names, standard ordered array and map operations.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "emit",
+        "goal": "fieldStep",
+        "contract": "Places a comma exactly before noninitial parameters, then the identifier and matching parameter type.",
+        "assumes": "Ordinary parser trees with dense arrays, standard map, forEach and join, typed payloads and the named child contracts."
+      }
+    },
+    {
+      "file": "mapper/generate.ts",
+      "line": 70,
+      "name": "<anonymous>",
+      "bodyHash": "03c1acb4e3d9fadf1e6e8593c12cf5f7fe279d1565a1f2e266ef7afa8a2bf13e",
+      "group": "generation",
+      "goal": "requirementField",
+      "contract": "Selects the requirement text in declaration order.",
+      "assumes": "Stable parsed records, unique names, standard ordered array and map operations.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "projections",
+        "goal": "requirementText",
+        "contract": "Both TS and native return the original text field for every payload.",
+        "assumes": "Stable plain data fields with no accessors or proxies. The boundary passes the same payload."
+      }
+    },
+    {
+      "file": "mapper/index.ts",
+      "line": 7,
+      "name": "mappedSource",
+      "bodyHash": "3b6c8ff3fd19f3055b6ad08595b145cd56b2a4b9801cd5dd0e3c6d4b6be4d11c",
+      "group": "dispatch",
+      "goal": "proofGate",
+      "contract": "Attempts proof on exactly clean transforms in proof mode, keeps the same input and reports 102 on failure.",
+      "assumes": "The transform, prover and diagnostic contracts. The delivery trace records the original input.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "emit",
+        "goal": "proofMode",
+        "contract": "Calls prove once on exactly clean proof-mode transforms, preserving the same source. A thrown proof becomes diagnostic 102.",
+        "assumes": "Stable proof mode and diagnostic arrays. Transform and diagnostic obey their interfaces."
+      }
+    },
+    {
+      "file": "mapper/index.ts",
+      "line": 18,
+      "name": "request",
+      "bodyHash": "ebeeb952e9a7c9b9f8151e6720cebcc405d1ac1134fc5467f90e4e1a208b8954",
+      "group": "dispatch",
+      "goal": "requestFields",
+      "contract": "Rejects invalid IDs and non-string methods. Preserves all three payload fields and defaults missing IDs to null.",
+      "assumes": "Ordinary JSON values with stable properties, standard typeof and no inherited protocol fields.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "rpc",
+        "goal": "decode",
+        "contract": "Covers nonobjects, missing fields and every ID and method type. Rejects invalid requests with the right error or forwards all field payloads unchanged with null for an absent ID.",
+        "assumes": "JSON inputs with ordinary own properties and stable prototypes. All contract fields are plain data and mappedSource is a trusted callee."
+      }
+    },
+    {
+      "file": "mapper/index.ts",
+      "line": 27,
+      "name": "handle",
+      "bodyHash": "03b60e0058f3429c79d426f88479740f733a6aced3b64180d5be60c915701260",
+      "group": "dispatch",
+      "goal": "routeCorrect",
+      "contract": "Dispatches all four methods, announces UTF-16, maps only string content and rejects other methods.",
+      "assumes": "Ordinary JSON values with stable properties, standard typeof and no inherited protocol fields.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "rpc",
+        "goal": "route",
+        "contract": "Returns the required handshake, project acknowledgments or mapped call on the original content. Rejects missing content and unknown methods.",
+        "assumes": "JSON inputs with ordinary own properties and stable prototypes. All contract fields are plain data and mappedSource is a trusted callee."
+      }
+    },
+    {
+      "file": "mapper/index.ts",
+      "line": 49,
+      "name": "<anonymous>",
+      "bodyHash": "65e954b5ab50f9236775cccace9fe19cede98703f9fea6dc33bc825229c5db1c",
+      "group": "dispatch",
+      "goal": "headerPredicate",
+      "contract": "Applies the anchored case-insensitive Content-Length colon test to the original line.",
+      "assumes": "ECMAScript regular expression matching for header strings.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "emit",
+        "goal": "headerLanguage",
+        "contract": "Requests a case-insensitive match against the exact ASCII prefix Content-Length followed by colon.",
+        "assumes": "Ordinary string input. ECMAScript anchor and case folding are host regex operations."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 39,
+      "name": "fail",
+      "bodyHash": "07235a67f0ec14d310548731fc3ebe39e56f050e36643e226c93aad8975a639b",
+      "group": "parser",
+      "goal": "syntaxFailure",
+      "contract": "Throw a SyntaxError retaining the supplied message and start",
+      "assumes": "Object.assign and error construction on ordinary inputs",
+      "scope": "conditional property",
+      "expression": {
+        "group": "operators",
+        "goal": "syntaxFailure",
+        "contract": "Throw a new SyntaxError containing exactly the supplied message and source offset.",
+        "assumes": "Natural source offsets, standard SyntaxError and Object.assign. Error observations omit stack formatting."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 43,
+      "name": "scanner",
+      "bodyHash": "1940efb37e1f6901c4f477cd14dc63f9f31654f3a4530d1cfd023eff9a22486f",
+      "group": "parser",
+      "goal": "scannerReady",
+      "contract": "Start at zero with sticky matching and the right regexp in each mode",
+      "assumes": "Fresh regexp literals, standard sticky flag and mode selection",
+      "scope": "conditional property",
+      "expression": {
+        "group": "state",
+        "goal": "createScanner",
+        "contract": "Allocate the two specified sticky regexps and close over the source and a fresh zero cursor.",
+        "assumes": "Normal lexical capture and fresh regexp allocation. Invoking next is a separate obligation."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 48,
+      "name": "next",
+      "bodyHash": "5a52e145c94681aa04d9e7663a8771033e6b604c38c3aecd023fef265ebf1103",
+      "group": "parser",
+      "goal": "nextBounds",
+      "contract": "A successful scan consumes a nonempty token in bounds or reports EOF exactly at length",
+      "assumes": "Sticky matches, positive trivia widths from the scanner step proofs, UTF-16 length",
+      "scope": "conditional property",
+      "expression": {
+        "group": "grammar",
+        "goal": "nextFlow",
+        "contract": "Follow the grammar machine on every finite execution. Skip whitespace and code comments, track depth, reject unterminated comments or empty matches and preserve the matched span.",
+        "assumes": "An arbitrary common implementation of stack primitives, lexical scopes, calls, and guard evaluation, including observation of effects. Nested bodies are separate obligations. No termination claim."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 79,
+      "name": "show",
+      "bodyHash": "b26f16c6dbb89e287ee87a7cd2c27dd092272585b50b7f129f8610fa58525592",
+      "group": "parser",
+      "goal": "showFaithful",
+      "contract": "Preserve every operator, leaf and operand position in fully parenthesized output",
+      "assumes": "Canonical numeral rendering, valid names, string concatenation and finite expressions",
+      "scope": "conditional property",
+      "expression": {
+        "group": "state",
+        "goal": "showTree",
+        "contract": "Render the complete expression in infix order with exact spaces, parentheses, canonical numerals and argument order.",
+        "assumes": "Finite valid ASTs, ordinary data fields, standard String and string concatenation, adequate stack."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 85,
+      "name": "readModule",
+      "bodyHash": "8104f950f5dee82d50ef2eebcebced2f4f892b1c0ad18ec6ff91ec85df4cf167",
+      "group": "parser",
+      "goal": "moduleIntegrity",
+      "contract": "Reject empty modules and retain all declaration fields in order with separate name scopes and clause destinations",
+      "assumes": "Successful child parses, Set and array semantics, finite declaration trace",
+      "scope": "conditional property",
+      "expression": {
+        "group": "grammar",
+        "goal": "readModuleFlow",
+        "contract": "Follow the grammar machine on every finite execution. Parse declarations in order with fresh scopes, nonempty parameter lists, separated contracts and a shared branch budget.",
+        "assumes": "An arbitrary common implementation of stack primitives, lexical scopes, calls, and guard evaluation, including observation of effects. Nested bodies are separate obligations. No termination claim."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 90,
+      "name": "take",
+      "bodyHash": "31d2a40cfe451ac85bbcbd8738c41e8b0e5319714d958247e26d49c535121b6d",
+      "group": "parser",
+      "goal": "takeStep",
+      "contract": "Advance once in the current mode exactly on a match and return its truth value",
+      "assumes": "Stable token text and successful next call",
+      "scope": "conditional property",
+      "expression": {
+        "group": "state",
+        "goal": "takeTrace",
+        "contract": "Skip on mismatch, otherwise scan once in the current mode and replace lookahead only upon successful return.",
+        "assumes": "Stable token data, strict string equality and scanner reply shape."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 95,
+      "name": "expect",
+      "bodyHash": "a5afac3032b117f28a070bd60eadf9e8f0524a1b12b8894c4d8130ec36004170",
+      "group": "parser",
+      "goal": "expectStep",
+      "contract": "Raise an error exactly on mismatch at the current token",
+      "assumes": "takeStep and syntaxFailure, successful scanning",
+      "scope": "conditional property",
+      "expression": {
+        "group": "forward",
+        "goal": "checkExpect",
+        "contract": "Call take with the expected token, propagate its exception and fail only on mismatch with the post-call position and expected token.",
+        "assumes": "Stable ordinary parser records, declared child reply shapes and lexical bindings, syntax failure throws and template messages concatenate exactly."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 98,
+      "name": "declare",
+      "bodyHash": "4189ebb52b0580533d990fee723b42ee73977ef2b2f1baa21fb8558bec6b8e0c",
+      "group": "parser",
+      "goal": "declareFresh",
+      "contract": "Accept only valid, nonreserved, fresh names, recording the name before advancing in code mode",
+      "assumes": "Correct regexp, reserved set, Set operations, next and fail",
+      "scope": "conditional property",
+      "expression": {
+        "group": "state",
+        "goal": "declareTrace",
+        "contract": "Reject invalid, reserved or duplicate names before writes. Insert a fresh name before scanning in code mode, preserving the insertion if scanning throws.",
+        "assumes": "Stable ordinary token records, standard regex and Set operations with capacity available, fail throws, scanner observations."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 107,
+      "name": "expression",
+      "bodyHash": "e84008eedc0e18892cc10d7e60aa2056ea85e9c626d6d6c39142f15a2b574071",
+      "group": "parser",
+      "goal": "expressionBudget",
+      "contract": "Begin at sum precedence with exactly 128 atom visits available",
+      "assumes": "Successful expression trace and shared node counter",
+      "scope": "conditional property",
+      "expression": {
+        "group": "grammar",
+        "goal": "expressionFlow",
+        "contract": "Follow the grammar machine on every finite execution. Reset the node budget and enter the sum parser with the four closures sharing the same environment.",
+        "assumes": "An arbitrary common implementation of stack primitives, lexical scopes, calls, and guard evaluation, including observation of effects. Nested bodies are separate obligations. No termination claim."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 110,
+      "name": "atom",
+      "bodyHash": "833e90383704933f9afa65f3f38ecb778ff24a99af41088f8601ddfb53866c98",
+      "group": "parser",
+      "goal": "atomDomain",
+      "contract": "Enforce exact u32 and node bounds, restrict result to ensures, parse grouped sums with a closing parenthesis",
+      "assumes": "Canonical decimal conversion through u32 and monotone overflow, identifier checks and expect",
+      "scope": "conditional property",
+      "expression": {
+        "group": "grammar",
+        "goal": "atomFlow",
+        "contract": "Follow the grammar machine on every finite execution. Check budget, handle grouping, bounded numerals and scoped variable or result references with precise failure paths.",
+        "assumes": "An arbitrary common implementation of stack primitives, lexical scopes, calls, and guard evaluation, including observation of effects. Nested bodies are separate obligations. No termination claim."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 133,
+      "name": "chain",
+      "bodyHash": "d546c0d380c90f9d417842a68afb64067dcbc70137bae6e1428cf30be847e7f1",
+      "group": "parser",
+      "goal": "chainSemantics",
+      "contract": "Fold consumed operators left for every finite chain, stopping on other tokens or a different precedence",
+      "assumes": "parseOperand consumes precisely its operand, next and token classification",
+      "scope": "conditional property",
+      "expression": {
+        "group": "grammar",
+        "goal": "chainFlow",
+        "contract": "Follow the grammar machine on every finite execution. Left-fold a maximal chain at the requested precedence, advancing before each right operand.",
+        "assumes": "An arbitrary common implementation of stack primitives, lexical scopes, calls, and guard evaluation, including observation of effects. Nested bodies are separate obligations. No termination claim."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 143,
+      "name": "product",
+      "bodyHash": "056add0ec3b9d550c883de063775036c4ae2081253f7872ee181947ad94f3f5a",
+      "group": "parser",
+      "goal": "productLevel",
+      "contract": "Use atoms as factors and consume only multiplication at this level",
+      "assumes": "chainSemantics and atom contract",
+      "scope": "conditional property",
+      "expression": {
+        "group": "forward",
+        "goal": "callProduct",
+        "contract": "Delegate once to chain with this expression's atom closure and product level.",
+        "assumes": "Stable ordinary parser records, declared child reply shapes and lexical bindings, syntax failure throws and template messages concatenate exactly."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 144,
+      "name": "sum",
+      "bodyHash": "0b54bbbd021e68ccc1c2f16bb9c00ce2e829df759201c3b99dba5cc69e5bc7dc",
+      "group": "parser",
+      "goal": "sumLevel",
+      "contract": "Use products as terms and consume only addition and subtraction at this level",
+      "assumes": "chainSemantics and product contract",
+      "scope": "conditional property",
+      "expression": {
+        "group": "forward",
+        "goal": "callSum",
+        "contract": "Delegate once to chain with this expression's product closure and sum level.",
+        "assumes": "Stable ordinary parser records, declared child reply shapes and lexical bindings, syntax failure throws and template messages concatenate exactly."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 148,
+      "name": "operand",
+      "bodyHash": "80df629b410918fc723a6c9df8fa8ecd4d453941ad7e100d80e86e72812c3d40",
+      "group": "parser",
+      "goal": "operandScope",
+      "contract": "Reject every binary precondition and admit either leaf constructor in precondition scope",
+      "assumes": "Successful expression parse and syntaxFailure",
+      "scope": "conditional property",
+      "expression": {
+        "group": "forward",
+        "goal": "checkOperand",
+        "contract": "Read a precondition expression once. Return the same leaf or fail at the binary node's start, propagating earlier throws.",
+        "assumes": "Stable ordinary parser records, declared child reply shapes and lexical bindings, syntax failure throws and template messages concatenate exactly."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 155,
+      "name": "clause",
+      "bodyHash": "117aca74416cd884d3be90962932b3655eac87d02ad08282a857271baa4106d2",
+      "group": "parser",
+      "goal": "clauseIntegrity",
+      "contract": "Preserve guard order and final goal, admit exactly 0–16 guards only on ensures and restore code mode",
+      "assumes": "Successful comparison trace, append semantics and code-mode entry",
+      "scope": "conditional property",
+      "expression": {
+        "group": "grammar",
+        "goal": "clauseFlow",
+        "contract": "Follow the grammar machine on every finite execution. Enter and leave contract mode, keep guards in order with a 16-guard limit, and render the final implication.",
+        "assumes": "An arbitrary common implementation of stack primitives, lexical scopes, calls, and guard evaluation, including observation of effects. Nested bodies are separate obligations. No termination claim."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 160,
+      "name": "comparison",
+      "bodyHash": "8a89bbf0c6904bd2a3ecfc6306da3c69925e4a5bc2f946b9de29eb77b4a23ff8",
+      "group": "parser",
+      "goal": "comparisonSyntax",
+      "contract": "Accept exactly five comparison tokens and preserve both operand positions when printing",
+      "assumes": "Successful operand parsing, showFaithful and expect",
+      "scope": "conditional property",
+      "expression": {
+        "group": "grammar",
+        "goal": "comparisonFlow",
+        "contract": "Follow the grammar machine on every finite execution. Parse two operands around one of five relation tokens and preserve their order in the printed comparison.",
+        "assumes": "An arbitrary common implementation of stack primitives, lexical scopes, calls, and guard evaluation, including observation of effects. Nested bodies are separate obligations. No termination claim."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 178,
+      "name": "<anonymous>",
+      "bodyHash": "c3c9d1c23ac05dae4b2d685b595dd4d781a7bcf2d6d5aad368cde7795cd1acd5",
+      "group": "parser",
+      "goal": "displayField",
+      "contract": "Project comparison text rather than an operator for each guard and goal",
+      "assumes": "Ordinary comparison records, ordered array map",
+      "scope": "conditional property",
+      "expression": {
+        "group": "projections",
+        "goal": "clauseText",
+        "contract": "Both TS and native return the original text field for every payload.",
+        "assumes": "Stable plain data fields with no accessors or proxies. The boundary passes the same payload."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 183,
+      "name": "block",
+      "bodyHash": "7082bb57d2971f05d56eb0261e10f50a7a3ad22ba6307932163d13a6213191af",
+      "group": "parser",
+      "goal": "blockBudget",
+      "contract": "Debit exactly one shared unit per conditional, keep both arms in order, and restrict branch operators to strict comparisons",
+      "assumes": "Finite successful tree trace, shared mutable budget, operand and expression parsers",
+      "scope": "conditional property",
+      "expression": {
+        "group": "grammar",
+        "goal": "blockFlow",
+        "contract": "Follow the grammar machine on every finite execution. Parse either a leaf or two ordered branches with shared budget and delimiters.",
+        "assumes": "An arbitrary common implementation of stack primitives, lexical scopes, calls, and guard evaluation, including observation of effects. Nested bodies are separate obligations. No termination claim."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 226,
+      "name": "<anonymous>",
+      "bodyHash": "e89abfedc8cf1cca213e1d2f2b2cc7c92130bf4951a7a583126c475e345ecc5d",
+      "group": "parser",
+      "goal": "requiresCallback",
+      "contract": "Route the requires operand through the restricted precondition grammar",
+      "assumes": "operandScope and expression scope contract",
+      "scope": "conditional property",
+      "expression": {
+        "group": "forward",
+        "goal": "callRequires",
+        "contract": "Pass the captured parameter set unchanged to operand, preserving the value or exception.",
+        "assumes": "Stable ordinary parser records, declared child reply shapes and lexical bindings, syntax failure throws and template messages concatenate exactly."
+      }
+    },
+    {
+      "file": "mapper/interface.ts",
+      "line": 227,
+      "name": "<anonymous>",
+      "bodyHash": "9ec4adbcaeccbc9dfdacc3a0a2986648c671513a16a11d509a75ef409dd5ac64",
+      "group": "parser",
+      "goal": "ensuresCallback",
+      "contract": "Route the ensures operand through the expression grammar with result in scope",
+      "assumes": "atomDomain and expression scope contract",
+      "scope": "conditional property",
+      "expression": {
+        "group": "forward",
+        "goal": "callEnsures",
+        "contract": "Pass the captured parameter set and ensures mode to expression, preserving the value or exception.",
+        "assumes": "Stable ordinary parser records, declared child reply shapes and lexical bindings, syntax failure throws and template messages concatenate exactly."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 20,
+      "name": "fail",
+      "bodyHash": "ea35da420d9fe7ab099d3093b7bd1815a6bd81b80a11e87cc50f1dd74d52e2bd",
+      "group": "prover",
+      "goal": "errorLocation",
+      "contract": "Failure throws with the original source offset.",
+      "assumes": "Error construction and Object.assign preserve the supplied fields.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "operators",
+        "goal": "proverFailure",
+        "contract": "Throw a new Error containing exactly the supplied message and source offset.",
+        "assumes": "Natural source offsets, standard Error and Object.assign. Error observations omit stack formatting."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 24,
+      "name": "lookup",
+      "bodyHash": "471876527fe55d1290b1bb28cc9f556813e6ae6b0e32defab7814083a434c57d",
+      "group": "prover",
+      "goal": "lookupExact",
+      "contract": "Missing keys fail at the caller's offset. Present keys return their original value.",
+      "assumes": "Standard Map.get. Undefined is reserved for a miss.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "operators",
+        "goal": "lookupBehavior",
+        "contract": "Read the requested key once. Missing and stored undefined raise the exact diagnostic. All other values and thrown exceptions propagate unchanged.",
+        "assumes": "Natural source offsets, ordinary map.get with stable method access, primitive strings, the verified module-local fail and standard builtins."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 34,
+      "name": "lowerBounds",
+      "bodyHash": "b5734e527ac82799a55c253ebddaf35ae985629508c726d32a31901b50ac8e23",
+      "group": "prover",
+      "goal": "edgesExact",
+      "contract": "For each operator, all emitted difference bounds hold exactly when the input relation holds.",
+      "assumes": "Natural-number interpretation of parsed operands. Only the five supported relations occur.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "operators",
+        "goal": "boundTrace",
+        "contract": "Preserve callback order and arguments, state transitions and thrown exceptions for every comparison.",
+        "assumes": "Typed operator, standard primitive string equality and includes, a synchronous callback whose normally returning or throwing actions are modeled as state transitions."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 39,
+      "name": "proposition",
+      "bodyHash": "240336ae9b1b893a10ec391dab28e83f499e71125dcba267faa6b10af8ff57d4",
+      "group": "prover",
+      "goal": "predicateExact",
+      "contract": "Each normalized relation preserves and reflects truth, including operand reversal.",
+      "assumes": "Natural-number interpretation of parsed operands. Only the five supported relations occur.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "operators",
+        "goal": "propositionText",
+        "contract": "Print the exact normalized relation and spacing for every pair of UTF-16 strings and all five operators.",
+        "assumes": "Primitive strings, typed operator and sufficient memory for ordinary concatenation."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 48,
+      "name": "checkDomain",
+      "bodyHash": "12665728dc19e72b9f63257f228dcd9d8ce7dbb9837ccca95e76f4cd98dbac94",
+      "group": "prover",
+      "goal": "fixedPoint",
+      "contract": "A returning pass establishes every comparison. The loop permits a final pass after n iterations.",
+      "assumes": "Complete edge traversal with ordered stable reads, writes recorded by changed and no silent mutation. No claim of search completeness.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "domainEffects",
+        "contract": "Initialize a zero-seeded table, perform guarded comparison passes in source order, return a projected witness only on stability and invoke empty on exhaustion.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. Standard dense arrays and iterators, fresh lexical bindings and the named callback contracts. Loop budgets range over all natural numbers."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 49,
+      "name": "<anonymous>",
+      "bodyHash": "12dbf12a30627e90839eceaee4296acfb388a7b53678ad7c9d63863437eb608a",
+      "group": "prover",
+      "goal": "seedBelow",
+      "contract": "The initial lower bound for each coordinate is below every possible solution.",
+      "assumes": "Natural-number interpretation of parsed operands. Only the five supported relations occur.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "pairs",
+        "goal": "seedPair",
+        "contract": "Initializes the parameter's own name to zero.",
+        "assumes": "Ordinary dense ordered arrays, records with stable fields, primitive index conversion, the enclosing types or bind capture and tuple allocation."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 50,
+      "name": "value",
+      "bodyHash": "143bea388457a5510633689504815534c6820dc9d06a82bbbb10815d75924a72",
+      "group": "prover",
+      "goal": "atomExact",
+      "contract": "The solver uses the literal itself or the current minimum at the variable's own key.",
+      "assumes": "Well-formed atoms with every variable in the map.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "atoms",
+        "goal": "atomBehavior",
+        "contract": "Return the numeric payload directly or invoke lookup with the exact variable name and offset, forwarding its outcome.",
+        "assumes": "Stable plain data and a fixed minimum map. The lookup operation may return or throw."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 53,
+      "name": "bound",
+      "bodyHash": "df9b68855ea2e4c5745e3333b67e1037832a4f28d23d0e0ac6ec54604f613216",
+      "group": "prover",
+      "goal": "boundUpdate",
+      "contract": "Stability satisfies the edge. Updates increase the target minimally. Overflow and literal conflicts exclude extending solutions.",
+      "assumes": "The four checked relax_bound postconditions, u32 endpoints, gap at most one and standard Map.set.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "updateEffects",
+        "contract": "Read lower then current. Relax once, check overflow before stability, reject conflicts with literals, otherwise update the target then set changed.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. The solver helpers and Map operations have their ordinary specified behavior."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 66,
+      "name": "<anonymous>",
+      "bodyHash": "8df56b360075bd23ccc38ad5eaebe4e0a45fe1463980597b68fb26284f6af4c4",
+      "group": "prover",
+      "goal": "witnessAt",
+      "contract": "The witness vector projects the chosen minima in exact parameter order.",
+      "assumes": "Distinct legal names, ordered array iteration and exact decimal string conversion of indices.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "atoms",
+        "goal": "projectionExact",
+        "contract": "Make one lookup with the original key and position and preserve both success and exception outcomes.",
+        "assumes": "Stable plain data and a fixed minimum map. The lookup operation may return or throw."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 72,
+      "name": "theorem",
+      "bodyHash": "e461bfc38947e98dc25c07593add7facc661820071b72f90dc1fb0487d1b84fb",
+      "group": "prover",
+      "goal": "certified",
+      "contract": "A checked witness and generated obligations imply a nonempty domain and the selected leaf's properties for every valid tuple.",
+      "assumes": "Identical interpretation of hypotheses for the witness and all paths. Parsed leaves denote the required safety and postconditions.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "theoremEffects",
+        "contract": "Build the parameter table and hypotheses, obtain the witness, traverse the body and concatenate the witness declaration, proof and generated obligations in order.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. Standard dense arrays and iterators, fresh lexical bindings and the named callback contracts. Loop budgets range over all natural numbers."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 73,
+      "name": "<anonymous>",
+      "bodyHash": "1c28ccd8779ba83636e5f44c92b5ec6d2aef1cdd86d55f0039f6a7cca66af54b",
+      "group": "prover",
+      "goal": "parameterUnique",
+      "contract": "Names generated for distinct parameter indices cannot collide.",
+      "assumes": "Distinct legal names, ordered array iteration and exact decimal string conversion of indices.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "pairs",
+        "goal": "variablePair",
+        "contract": "Pairs the name with x followed by the decimal parameter index.",
+        "assumes": "Ordinary dense ordered arrays, records with stable fields, primitive index conversion, the enclosing types or bind capture and tuple allocation."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 76,
+      "name": "expr",
+      "bodyHash": "f0952a47b772a24fbe8d9b99f51ce28d7ebdb76d72a386c7b10c1c0812c6f14f",
+      "group": "prover",
+      "goal": "arithmeticSafe",
+      "contract": "Expression translation preserves natural values and bounds every intermediate body result, including subtraction safety.",
+      "assumes": "Finite trees, bounded body leaves and correct valuation of variable and literal tokens.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "expressionEffects",
+        "contract": "Emit literals or resolve variables directly. Translate both binary operands in order, construct fully delimited terms and request subtraction and ceiling obligations only in checked mode.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. Finite expression trees, string concatenation and the recursive subexpression contract."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 89,
+      "name": "comparison",
+      "bodyHash": "9ebc55e466f0c934074d038db983bf199afae375256e1203df36cfc7c231840e",
+      "group": "prover",
+      "goal": "comparisonExact",
+      "contract": "Comparing the translated expressions is equivalent to comparing the originals.",
+      "assumes": "Natural-number interpretation of parsed operands. Only the five supported relations occur.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "atoms",
+        "goal": "comparisonTrace",
+        "contract": "Call expr on the left then the right in contract mode and combine their results under the original operator. Any exception short-circuits.",
+        "assumes": "Stable fields and synchronous, stateful expr and proposition operations, with expr defaulting to false."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 92,
+      "name": "<anonymous>",
+      "bodyHash": "6fdcbc1a9e5843f2c3973e970883cea705732fc66bf33ddd7cf1eb9089b50836",
+      "group": "prover",
+      "goal": "u32Exact",
+      "contract": "Each generated parameter ceiling includes precisely the natural numbers up to UINT32_MAX.",
+      "assumes": "Natural-number interpretation of parsed operands. Only the five supported relations occur.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "strings",
+        "goal": "upperHypothesis",
+        "contract": "For every UTF-16 payload, emit exactly \"\" followed by it and \" ≤ 4294967295\".",
+        "assumes": "The map argument is a primitive JS string."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 93,
+      "name": "goal",
+      "bodyHash": "2d873b6b15e99edff519bcaf01f5398c3cee947e92e1e7f5268db9f095f7c873",
+      "group": "prover",
+      "goal": "applyGoal",
+      "contract": "A checked curried goal implies its conclusion whenever all the supplied assumptions hold.",
+      "assumes": "Standard text concatenation and the indicated interpretation of generated AnTT grammar.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "atoms",
+        "goal": "goalText",
+        "contract": "Produce the exact complete AnTT declaration and omega equation for arbitrary variable and assumption lists, including their indexed names.",
+        "assumes": "Dense immutable arrays of primitive strings, built-in map, iteration and join, decimal conversion of indices and available memory."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 96,
+      "name": "<anonymous>",
+      "bodyHash": "665cda693da70665ca4fdd718ae8dcfb81d74a9b5f0994abc013555296c4a370",
+      "group": "prover",
+      "goal": "assumptionUnique",
+      "contract": "Assumption indices are injective and their names disjoint from parameter names.",
+      "assumes": "Distinct legal names, ordered array iteration and exact decimal string conversion of indices.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "strings",
+        "goal": "assumptionName",
+        "contract": "For every decimal array index, emit exactly \"h\" followed by it and \"\".",
+        "assumes": "JS gives a primitive array index and its ordinary decimal conversion."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 100,
+      "name": "<anonymous>",
+      "bodyHash": "26a51083706fbbb1061cc6ed5445e99a7e92b8a84e44530a58e6241c0fb419cf",
+      "group": "prover",
+      "goal": "noTuple",
+      "contract": "A certified impossible-domain diagnostic contradicts the existence of any satisfying tuple.",
+      "assumes": "AnTT soundness for the generated refutation, with the same hypotheses as the positive proof.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "emptyEffects",
+        "contract": "Check a proof of contradiction against the original hypotheses before throwing a diagnostic carrying the source position, project and proof.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. Standard Error and Object.assign."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 106,
+      "name": "obligation",
+      "bodyHash": "3d24c9f53223a0f895681002cb4ad62bdccf09a045d35af64136f956cf5067de",
+      "group": "prover",
+      "goal": "allClaims",
+      "contract": "A checked obligation implies every claim under the supplied assumptions.",
+      "assumes": "Standard text concatenation and the indicated interpretation of generated AnTT grammar.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "obligationEffects",
+        "contract": "Name each obligation by index and nonempty part suffix, join grouped claims by product and append exactly one emitted goal.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. Standard dense arrays and iterators, fresh lexical bindings and the named callback contracts. Loop budgets range over all natural numbers."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 108,
+      "name": "<anonymous>",
+      "bodyHash": "6ee5f6b71890c6e45c56c8a866826033b086c05257a975238747350c3978483c",
+      "group": "prover",
+      "goal": "preserveClaim",
+      "contract": "Claim parentheses enclose the entire original UTF-16 payload exactly once.",
+      "assumes": "Standard text concatenation and the indicated interpretation of generated AnTT grammar.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "strings",
+        "goal": "wrappedClaim",
+        "contract": "For every UTF-16 payload, emit exactly \"(\" followed by it and \")\".",
+        "assumes": "The map argument is a primitive JS string."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 110,
+      "name": "visit",
+      "bodyHash": "2705beaf07087e3aeb74a2e3f158aa8f6053663b54d3fe809b22db1aa0b442b0",
+      "group": "prover",
+      "goal": "pathsSound",
+      "contract": "Both branch directions cover every assignment. The chosen leaf has safety, unconditional claims and every guarded implication.",
+      "assumes": "Finite parsed branches and correct interpretation of leaf claims and their guards.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "branchEffects",
+        "contract": "Visit then and else under complementary paths. At a leaf reset the goal list, bind the checked result, submit unconditional safety then each guarded postcondition.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. Standard dense arrays and iterators, fresh lexical bindings and the named callback contracts. Loop budgets range over all natural numbers. Finite tree and recursive child contract."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 121,
+      "name": "<anonymous>",
+      "bodyHash": "1b00feb7612b0b171e68122531ba7e0de1b8dd6c8dc6c6205d12c225811eaab4",
+      "group": "prover",
+      "goal": "filterExact",
+      "contract": "The unconditional list selects exactly clauses with zero guards.",
+      "assumes": "Standard array length and JavaScript number truthiness.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "projections",
+        "goal": "unconditional",
+        "contract": "The TS guard and native predicate are true exactly for an empty list.",
+        "assumes": "An ordinary array length represented exactly as an unsigned 32-bit integer."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 133,
+      "name": "<anonymous>",
+      "bodyHash": "f6b6797817995b12b153af01d213f3f020bf0289612f0a62fb3224c9782a7425",
+      "group": "prover",
+      "goal": "naturalBinder",
+      "contract": "Each dependent binder contains its original name, natural-number type and matching parentheses.",
+      "assumes": "Standard text concatenation and the indicated interpretation of generated AnTT grammar.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "strings",
+        "goal": "natBinder",
+        "contract": "For every UTF-16 payload, emit exactly \"(\" followed by it and \" : ℕ)\".",
+        "assumes": "The map argument is a primitive JS string."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 134,
+      "name": "<anonymous>",
+      "bodyHash": "fb0656c95ac1e1478ec72084b1f8f07ea4da4068901d4537b49deb961929f0df",
+      "group": "prover",
+      "goal": "preserveHypothesis",
+      "contract": "Each domain conjunct retains its complete payload inside one pair of parentheses.",
+      "assumes": "Standard text concatenation and the indicated interpretation of generated AnTT grammar.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "strings",
+        "goal": "wrappedHypothesis",
+        "contract": "For every UTF-16 payload, emit exactly \"(\" followed by it and \")\".",
+        "assumes": "The map argument is a primitive JS string."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 140,
+      "name": "prove",
+      "bodyHash": "29a99aee32a6e22e73bab7fc83e980a0a63dc3e9424ca834d57ff378cca4a418",
+      "group": "prover",
+      "goal": "moduleSound",
+      "contract": "A successful module check supplies a nonempty domain and universal selected-path guarantees for each function.",
+      "assumes": "Trusted AnTT success on the exact emitted module, correspondence of parsed functions to certificates and normal Array.map.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "proofEffects",
+        "contract": "Parse exactly once. Assemble and check the complete proof before exposing the project, proof or projected names.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. Standard dense arrays and iterators, fresh lexical bindings and the named callback contracts. Loop budgets range over all natural numbers."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 144,
+      "name": "<anonymous>",
+      "bodyHash": "3180670bc64bb1192e20275ba46b34409dde89e0e18a99d71078a8727d498131",
+      "group": "prover",
+      "goal": "reportedName",
+      "contract": "The result contains exactly the original function names in their original order.",
+      "assumes": "Distinct legal names, ordered array iteration and exact decimal string conversion of indices.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "projections",
+        "goal": "exportName",
+        "contract": "Both TS and native return the original name field for every payload.",
+        "assumes": "Stable plain data fields with no accessors or proxies. The boundary passes the same payload."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 148,
+      "name": "checkAnTT",
+      "bodyHash": "c03c14e48d60ca277aeb010b78130b6f311fa8649a1e8a4e019bd7a1ef5163f1",
+      "group": "prover",
+      "goal": "checkedFresh",
+      "contract": "Zero exit and matching positive, clean declaration counts are mandatory. The request trace submits the original proof without cache and requests cleanup on every exit.",
+      "assumes": "Regular files and trusted executable, ordinary synchronous process semantics, exact regex observations and finally execution.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "certify",
+        "goal": "checkerEffects",
+        "contract": "Prepare a fresh project, invoke the selected binary without caching, validate both reports, issue the appropriate failure or throw, and request cleanup on every completed exit after directory creation.",
+        "assumes": "Ordered JS host and callee operations represented as state transitions, including captured variables, operand stack, allocation and exceptions. Trusted files, path library, process, regex and failure semantics. Cleanup requests can themselves throw."
+      }
+    },
+    {
+      "file": "mapper/proof.ts",
+      "line": 167,
+      "name": "<anonymous>",
+      "bodyHash": "0bced7f1ae5389dcb30881d54c4290b65ba3f623460f4afa309cb5b1754dbb2d",
+      "group": "prover",
+      "goal": "firstDiagnostic",
+      "contract": "The log search finds the first line matching any of the four diagnostic markers, or none.",
+      "assumes": "Standard regex classification, newline splitting and Array.find.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "atoms",
+        "goal": "diagnosticMatch",
+        "contract": "A line matches exactly when it contains Refused, Mismatch, Error or error: as a case-sensitive contiguous substring.",
+        "assumes": "Primitive JS strings and standard regex search over UTF-16 without flags."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 11,
+      "name": "value",
+      "bodyHash": "8d5599e04396d43844b93fd00fda6aebce0efe84dbcccc7887734b2ac35ac3b2",
+      "group": "runtime",
+      "goal": "evaluation",
+      "contract": "Evaluation succeeds on safe terms. Each normal return is safe and equals the mathematical value of the selected path.",
+      "assumes": "Well-formed finite parser trees with in-range substituted leaves, observed branch tests and exact BigInt operations.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "evaluate",
+        "goal": "evaluatorAgreement",
+        "contract": "The recursive evaluator returns the mathematical value or the specified first failure. It propagates missing names, selects only the indicated branch, checks each body operation for u32 overflow and underflow, and saturates natural subtraction in contracts.",
+        "assumes": "Finite parser trees, stable natural-valued map, exact BigInt and primitive conversions. Each holds call is represented by its observed outcome in the same environment. Errors are distinguished by kind and missing key. Host resource exhaustion is excluded."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 38,
+      "name": "holds",
+      "bodyHash": "3fc792fe06d592d3e8cb325e1ef0d1b94497e32dacf0f9c6aca70e104291c54d",
+      "group": "runtime",
+      "goal": "comparisonIff",
+      "contract": "Every supported comparison holds exactly when its independent arithmetic relation holds.",
+      "assumes": "Well-formed finite parser trees with in-range substituted leaves, observed branch tests and exact BigInt operations.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "predicates",
+        "goal": "comparisonAgreement",
+        "contract": "The five cases compare the evaluated operands exactly as their respective relations require.",
+        "assumes": "Parsed comparisons over successfully evaluated BigInt operands. value throws propagate before dispatch."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 51,
+      "name": "enforce",
+      "bodyHash": "0c1c520fb773fcd4991cdfbb31f2701d319f461b190f59aa5406d9062d0378c3",
+      "group": "runtime",
+      "goal": "enforceFirst",
+      "contract": "Enforcement identifies the first unsatisfied guarded implication in any list, or succeeds if all hold.",
+      "assumes": "Pure guard and goal evaluations in specification mode using the comparison theorem.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "predicates",
+        "goal": "enforceAgreement",
+        "contract": "In clause order, enforce throws the first failed implication as a RangeError with its original kind and message, or returns normally if all hold.",
+        "assumes": "Finite dense arrays of stable parsed clauses. Pure contract-mode comparisons, standard iteration, some and RangeError."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 53,
+      "name": "<anonymous>",
+      "bodyHash": "cb1f750354d783beb61b9f2b29d54bf9ce09b09ffc54ef30ed57cfe31e5bfb25",
+      "group": "runtime",
+      "goal": "guardComplement",
+      "contract": "The short-circuit guard predicate selects precisely failed comparisons.",
+      "assumes": "Pure guard and goal evaluations in specification mode using the comparison theorem.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "predicates",
+        "goal": "guardNegates",
+        "contract": "The guard predicate matches precisely those guards that fail in contract mode.",
+        "assumes": "Finite dense arrays of stable parsed clauses. Pure contract-mode comparisons, standard iteration, some and RangeError."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 64,
+      "name": "bind",
+      "bodyHash": "25ab92c5c9710bf9649deb6e55487c1e9f87e2a0b95922ab5bda5ebf4091f9d9",
+      "group": "runtime",
+      "goal": "bindingAPI",
+      "contract": "Binding exposes the frozen call and validation interfaces with all requirement texts in order and the exact separator.",
+      "assumes": "Stable clause fields, standard JS objects, array mapping, string concatenation and freezing.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "bindAgreement",
+        "contract": "Expose a frozen function capturing fn with its matching check closure and ordered requires text joined by &&.",
+        "assumes": "Stable parsed records, standard JS collections and builtins, dense rest arrays, numeric predicate as separately checked. Command exceptions abort immediately."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 65,
+      "name": "inputs",
+      "bodyHash": "47d15e64b4e90bfe1a216aa95ebc91fe34c4396dcad13271fe9fdfb296b7c33c",
+      "group": "runtime",
+      "goal": "inputAgreement",
+      "contract": "Acceptance requires and suffices for matching arity, in-range values and the preconditions. The environment contains the original name/value pairs in order.",
+      "assumes": "Dense argument list, ordinary JS number classification, parameter order from entries(), distinct names, exact Map and BigInt operations.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "inputsOrder",
+        "contract": "Reject wrong arity before validation, reject invalid arguments, then bind each indexed BigInt to its parameter in order and enforce requires on that map.",
+        "assumes": "Stable parsed records, standard JS collections and builtins, dense rest arrays, numeric predicate as separately checked. Command exceptions abort immediately."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 67,
+      "name": "<anonymous>",
+      "bodyHash": "d09ba62d2796d5dd3f3cf033782dee587108f4daabb77df9cc91beb9d466a034",
+      "group": "runtime",
+      "goal": "inputRange",
+      "contract": "Integer and numeric tests admit exactly the u32 range and exclude fractions and nonfinite values.",
+      "assumes": "Dense argument list, ordinary JS number classification, parameter order from entries(), distinct names, exact Map and BigInt operations.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "predicates",
+        "goal": "numberAgreement",
+        "contract": "The number predicate accepts exactly the unsigned 32-bit integers, rejecting fractions, negative values, infinities and NaN.",
+        "assumes": "Primitive JS numbers, unmodified Number.isInteger and total numeric comparisons."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 79,
+      "name": "call",
+      "bodyHash": "8ede2b740cdcdd18cb201cbde248f0fc4960c4a43f4bd77b96ea481f26662144",
+      "group": "runtime",
+      "goal": "callAgreement",
+      "contract": "A call returns exactly the mathematical body value iff inputs, checked evaluation and postconditions on that result succeed.",
+      "assumes": "Well-formed finite parser trees with in-range substituted leaves, observed branch tests and exact BigInt operations. The input, guard and binding contracts hold. Conversion of a u32 to Number is exact.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "callOrder",
+        "contract": "After inputs, evaluate in checked mode using the same map, set result, enforce ensures and only then convert that answer to Number.",
+        "assumes": "Stable parsed records, standard JS collections and builtins, dense rest arrays, numeric predicate as separately checked. Command exceptions abort immediately."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 87,
+      "name": "<anonymous>",
+      "bodyHash": "034dce0d8bc77f21ee74a63bb0c516f4f166d969149d37e0efea3769d3eb3107",
+      "group": "runtime",
+      "goal": "textProjection",
+      "contract": "The metadata callback preserves every UTF-16 code unit in a clause text.",
+      "assumes": "Stable parser clause fields.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "projections",
+        "goal": "runtimeText",
+        "contract": "Both TS and native return the original text field for every payload.",
+        "assumes": "Stable plain data fields with no accessors or proxies. The boundary passes the same payload."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 88,
+      "name": "check",
+      "bodyHash": "cdc4b35be739973f6af78aa24144ff1fcc1dab4f3ff3a4e67b5e9141ef717123",
+      "group": "runtime",
+      "goal": "checkAgreement",
+      "contract": "Failed inputs reject. Successful checks return the original arguments frozen.",
+      "assumes": "The input contract holds and Object.freeze follows its JS semantics.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "checkOrder",
+        "contract": "Run inputs on the rest array, freezing and returning that array only upon success.",
+        "assumes": "Stable parsed records, standard JS collections and builtins, dense rest arrays, numeric predicate as separately checked. Command exceptions abort immediately."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 95,
+      "name": "setup",
+      "bodyHash": "f383405129dd816d5e62c23efad8e4e9037141a5390bd9ce9e94fdb19c873dd8",
+      "group": "runtime",
+      "goal": "registration",
+      "contract": "The registered load hook targets the file namespace and the anchored .rt suffix.",
+      "assumes": "Standard RegExp semantics and Bun plugin registration.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "setupOrder",
+        "contract": "Install the callback once on the given build with file namespace and .rt suffix filter.",
+        "assumes": "Stable host handles, standard URL, JSON, collections and string operations, finite parsed records. Host calls are opaque and failures abort."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 96,
+      "name": "<anonymous>",
+      "bodyHash": "c6ee663422d97cbf505b4eda35bb9f2938280a71df10a4c2385fc3eebf47fdce",
+      "group": "runtime",
+      "goal": "bunLoads",
+      "contract": "The callback reads the requested path as UTF-8 and returns the object loader with exactly the parsed exports in order.",
+      "assumes": "The host implements Bun hook dispatch and provides a successful UTF-8 read and parse with unique function names.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "bunOrder",
+        "contract": "Read the supplied path as UTF-8 and parse. Bind in order and pass every name and bound result to the object loader.",
+        "assumes": "Stable host handles, standard URL, JSON, collections and string operations, finite parsed records. Host calls are opaque and failures abort."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 98,
+      "name": "<anonymous>",
+      "bodyHash": "5a6914efa9a66e5020bfca3a52e6dc5f6ed0e3b1d3c1369c1cae122ac4a7ea62",
+      "group": "runtime",
+      "goal": "bindingName",
+      "contract": "Each export entry associates the original name with a binding to that same definition.",
+      "assumes": "The host implements Bun hook dispatch and provides a successful UTF-8 read and parse with unique function names.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "pairs",
+        "goal": "boundPair",
+        "contract": "Returns the name paired with the binding of its own definition or propagates its failure.",
+        "assumes": "Ordinary dense ordered arrays, records with stable fields, primitive index conversion, the enclosing types or bind capture and tuple allocation."
+      }
+    },
+    {
+      "file": "mapper/runtime.ts",
+      "line": 104,
+      "name": "load",
+      "bodyHash": "01dcebaa0da66d7ccda51f87d69ec2caac71afb84a995d20e21f9fccb72968d7",
+      "group": "runtime",
+      "goal": "nodeLoads",
+      "contract": "The Node hook delegates non-file or non-.rt URLs unchanged. Otherwise it emits a short-circuit module with one matching declaration/export pair per definition.",
+      "assumes": "Ordinary URL and string operations. Successful host reads, serialization, parsing and hook execution. Observable instructions are modeled, not engine internals.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "nodeOrder",
+        "contract": "Forward other URLs with context. For matching file URLs read, parse and return a short-circuit module with bind import and indexed declaration/export tokens in order.",
+        "assumes": "Stable host handles, standard URL, JSON, collections and string operations, finite parsed records. Host calls are opaque and failures abort."
+      }
+    },
+    {
+      "file": "mapper/spans.rt",
+      "line": 3,
+      "name": "payload_start",
+      "bodyHash": "bf1c4653df70404ba2d87ce55f0041ae2f01dedf0150f56854f77113a1380c75",
+      "group": "spans",
+      "goal": "obligation0",
+      "contract": "result ≡ (separator + 4) and separator < result",
+      "assumes": "separator ≤ 4294967291",
+      "scope": "Rattle contract"
+    },
+    {
+      "file": "mapper/spans.rt",
+      "line": 14,
+      "name": "remaining",
+      "bodyHash": "253030e01392a5381234c43dd6e1443d999de01af1e67deecad8f097594a4125",
+      "group": "spans",
+      "goal": "obligation1",
+      "contract": "(start + result) ≡ size and result ≤ size",
+      "assumes": "start ≤ size",
+      "scope": "Rattle contract"
+    },
+    {
+      "file": "mapper/spans.rt",
+      "line": 23,
+      "name": "clamp_offset",
+      "bodyHash": "7b216955c153ff77d37775a6a36a4c1d3bbd22e6ff3ca356d034bef049f8306a",
+      "group": "spans",
+      "goal": "obligation2",
+      "contract": "result ≤ limit and requested ≤ limit → result ≡ requested and limit < requested → result ≡ limit",
+      "assumes": "u32 inputs",
+      "scope": "Rattle contract"
+    },
+    {
+      "file": "register.ts",
+      "line": 8,
+      "name": "<anonymous>",
+      "bodyHash": "d780124468b1ed140f0b6599f9e29d307f330ea31e085c3dd5bf73839ddecbd2",
+      "group": "runtime",
+      "goal": "pathAgreement",
+      "contract": "Each allowlisted name resolves the corresponding mapper TypeScript file against the adapter URL.",
+      "assumes": "Ordinary URL resolution and href retrieval.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "relativeName",
+        "contract": "Resolve each mapper TypeScript path relative to the registering module URL.",
+        "assumes": "Stable host handles, standard URL, JSON, collections and string operations, finite parsed records. Host calls are opaque and failures abort."
+      }
+    },
+    {
+      "file": "register.ts",
+      "line": 10,
+      "name": "load",
+      "bodyHash": "55728566053479dd72d71274cf7cf865004ff463811de00591088207d4a23cb4",
+      "group": "runtime",
+      "goal": "stripAgreement",
+      "contract": "The adapter delegates outside the allowlist. Inside, it strips the UTF-8 source with the requested URL as origin and short-circuits as a module.",
+      "assumes": "Ordinary URL and string operations. Successful host reads, serialization, parsing and hook execution. Observable instructions are modeled, not engine internals. Membership reflects the fixed five-entry source allowlist.",
+      "scope": "conditional property",
+      "expression": {
+        "group": "hooks",
+        "goal": "bootstrapOrder",
+        "contract": "Forward nonmembers with context. For members, read, strip types with the original source URL and return a short-circuit module.",
+        "assumes": "Stable host handles, standard URL, JSON, collections and string operations, finite parsed records. Host calls are opaque and failures abort."
+      }
+    }
+  ]
+}

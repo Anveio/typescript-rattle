@@ -1,0 +1,116 @@
+-- Per-module happens-before obligations. Static dependencies complete
+-- before local statements. Independent sibling awaits may interleave.
+-- Each trace parameter t is the arbitrary continuation on normal return;
+-- exceptions abort, so they execute only prefixes of these traces.
+pub data Bit : Type 0 where
+  yes no : Bit
+pub data Module : Type 0 where
+  parser runtime generate prover driver spans bounds : Module
+pub data Binding : Type 0 where
+  clamp remaining payload relax bind : Binding
+pub data Picks : Type 0 where
+  none : Picks
+  take : Binding → Binding → Picks → Picks
+pub data Files : Type 0 where
+  end : Files
+  file : Module → Files → Files
+pub data Hook : Type 0 where
+  plugin node : Hook
+pub data Trace : Type 0 where
+  done : Trace
+  require : Module → Trace → Trace
+  install : Hook → Trace → Trace
+  strip : Files → Trace → Trace
+  awaitModule : Module → Picks → Trace → Trace
+  readRules : Trace → Trace
+  allocate : ℕ → Trace → Trace
+  stdin : Trace → Trace
+
+-- A completed static import of runtime entails an installed loader by
+-- runtimeHook below. No credit is taken for indirect dependencies.
+abbrev need : Bit → Trace → Bit
+need b done = b
+need b (require runtime t) = need yes t
+need b (require parser t) = need b t
+need b (require generate t) = need b t
+need b (require prover t) = need b t
+need b (require driver t) = need b t
+need b (require spans t) = no
+need b (require bounds t) = no
+need b (install h t) = need yes t
+need b (strip fs t) = need b t
+need b (awaitModule runtime p t) = need yes t
+need b (awaitModule parser p t) = need b t
+need b (awaitModule generate p t) = need b t
+need b (awaitModule prover p t) = need b t
+need b (awaitModule driver p t) = need b t
+need no (awaitModule spans p t) = no
+need no (awaitModule bounds p t) = no
+need yes (awaitModule spans p t) = need yes t
+need yes (awaitModule bounds p t) = need yes t
+need b (readRules t) = need b t
+need b (allocate n t) = need b t
+need b (stdin t) = need b t
+
+abbrev runtimeTrace : Bit → Trace → Trace
+runtimeTrace yes t = $runtimeBun
+runtimeTrace no t = $runtimeNode
+pub runtimeHook : (t : Trace) →
+  (runtimeTrace yes t ≡ require parser (install plugin t)) ×
+  (runtimeTrace no t ≡ require parser (install node t))
+runtimeHook t = (λ i. runtimeTrace yes t, λ i. runtimeTrace no t)
+
+abbrev registry : Bit → Bit → Trace → Trace
+registry yes yes t = $regYY
+registry yes no t = $regYN
+registry no yes t = $regNY
+registry no no t = $regNN
+abbrev boot : Trace → Trace
+boot t = awaitModule runtime (take bind bind none) t
+abbrev targets : Files
+targets = file parser (file generate (file prover (file runtime (file driver end))))
+pub stripFirst : (t : Trace) →
+  (registry yes yes t ≡ boot t) × (registry yes no t ≡ boot t) ×
+  (registry no yes t ≡ strip targets (boot t)) × (registry no no t ≡ boot t)
+stripFirst t = (λ i. boot t, λ i. boot t, λ i. strip targets (boot t), λ i. boot t)
+
+abbrev generating : Trace → Trace
+generating t = $generate
+abbrev proving : Trace → Trace
+proving t = $proof
+abbrev running : Trace → Trace
+running t = $index
+abbrev parsing : Trace → Trace
+parsing t = $interface
+abbrev types : Trace → Trace
+types t = $rules
+
+-- Every client is safe even with no previously registered loader, and
+-- supplies a registered loader to any continuation on successful return.
+pub loaderBeforeImports : (t : Trace) →
+  (need no (generating t) ≡ need yes t) ×
+  (need no (proving t) ≡ need yes t) ×
+  (need no (running t) ≡ need yes t)
+loaderBeforeImports t = (λ i. need yes t, λ i. need yes t, λ i. need yes t)
+
+pub generateOrder : (t : Trace) → generating t ≡
+  require runtime (require parser (awaitModule spans
+    (take clamp clamp (take remaining remaining none)) (readRules t)))
+generateOrder t = λ i. generating t
+pub proofOrder : (t : Trace) → proving t ≡
+  require parser (require runtime (awaitModule bounds (take relax relax none) t))
+proofOrder t = λ i. proving t
+pub mainOrder : (t : Trace) → running t ≡
+  require runtime (require generate (require prover (awaitModule spans
+    (take payload payload (take remaining remaining none)) (allocate 0 (stdin t)))))
+mainOrder t = λ i. running t
+pub pureModules : (t : Trace) → (parsing t ≡ t) × (types t ≡ t)
+pureModules t = (λ i. t, λ i. t)
+abbrev runtimeMax : ℕ
+runtimeMax = $max
+abbrev proofMax : ℕ
+proofMax = $maximum
+abbrev features : ℕ
+features = $mask
+pub config : (runtimeMax ≡ 4294967295) × (proofMax ≡ 4294967295) × (features ≡ 75)
+config = (λ i. 4294967295, λ i. 4294967295, λ i. 75)

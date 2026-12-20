@@ -1,0 +1,77 @@
+-- A call is a trace event. Its observation is arbitrary, including throws
+-- and post-state (opaque IDs). No child is assumed to return a good result.
+pub data Child : Type 0 where
+  atomReader productReader : Child
+pub data Level : Type 0 where
+  products sums : Level
+pub data Mode : Type 0 where
+  pre post body : Mode
+pub data Call : Type 0 where
+  chain : Child → Level → ℕ → Call
+  operand : ℕ → Call
+  expression : ℕ → Mode → Call
+pub data Tag : Type 0 where
+  number variable binary : Tag
+pub data Reply : Type 0 where
+  thrown : ℕ → ℕ → Reply
+  value : Tag → ℕ → ℕ → ℕ → Reply
+pub data TakeReply : Type 0 where
+  miss hit : ℕ → TakeReply
+  raised : ℕ → ℕ → TakeReply
+pub data Message : Type 0 where
+  literalOnly : Message
+  expected : ℕ → Message
+pub data Final : Type 0 where
+  returned : ℕ → Final
+  unit : Final
+  propagated : ℕ → Final
+  failed : ℕ → Message → Final
+pub data Trace : Type 0 where
+  step : Call → Reply → Final → Trace
+  taking : ℕ → TakeReply → Final → Trace
+abbrev passthrough : Reply → Final
+passthrough (thrown e s) = propagated e
+passthrough (value t obj atPos s) = returned obj
+abbrev forwarded : Reply → Final
+forwarded (value t obj p s) = returned obj
+forwarded (thrown e s) = propagated e
+
+-- Each zero-argument adapter captures the current lexical environment.
+-- Chain receives the actual parser closure (including its environment),
+-- not the value of calling the parser before the chain starts.
+-- WRAPPERS
+
+abbrev restrict : Reply → Final
+restrict (thrown e s) = propagated e
+restrict (value number obj p s) = $number
+restrict (value variable obj p s) = $variable
+restrict (value binary obj p s) = $binary
+abbrev operandResult : Reply → Final
+operandResult (value binary obj p s) = failed p literalOnly
+operandResult (value number obj p s) = returned obj
+operandResult (value variable obj p s) = returned obj
+operandResult (thrown e s) = propagated e
+pub checkOperand : (names : ℕ) (reply : Reply) →
+  step (expression names $operandMode) reply (restrict reply) ≡
+  step (expression names pre) reply (operandResult reply)
+checkOperand names (value number obj p s) = λ i. step (expression names pre) (value number obj p s) (returned obj)
+checkOperand names (value variable obj p s) = λ i. step (expression names pre) (value variable obj p s) (returned obj)
+checkOperand names (value binary obj p s) = λ i. step (expression names pre) (value binary obj p s) (failed p literalOnly)
+checkOperand names (thrown e s) = λ i. step (expression names pre) (thrown e s) (propagated e)
+
+
+-- p is the position observed in the state *after* take. The failure
+-- constructor records a second call, which has no normal return.
+abbrev afterTake : TakeReply → ℕ → ℕ → Final
+afterTake (raised e s) p wanted = propagated e
+afterTake (hit s) p wanted = $hit
+afterTake (miss s) p wanted = $miss
+abbrev expectedResult : TakeReply → ℕ → ℕ → Final
+expectedResult (raised e s) p wanted = propagated e
+expectedResult (hit s) p wanted = unit
+expectedResult (miss s) p wanted = failed p (expected wanted)
+pub checkExpect : (wanted p : ℕ) (r : TakeReply) →
+  taking wanted r (afterTake r p wanted) ≡ taking wanted r (expectedResult r p wanted)
+checkExpect wanted p (raised e s) = λ i. taking wanted (raised e s) (propagated e)
+checkExpect wanted p (hit s) = λ i. taking wanted (hit s) unit
+checkExpect wanted p (miss s) = λ i. taking wanted (miss s) (failed p (expected wanted))

@@ -1,0 +1,114 @@
+-- The opaque active state includes the expression stack, lexical store,
+-- object heap, token stream and an observable event history. A primitive
+-- may read or write any of them, or throw (also covers child exceptions).
+-- Aborted, returned and fuel-exhausted computations do not resume.
+--
+-- Reading the legend below: each identifier loads a binding. # and str:
+-- push constants. method: retains a receiver, and callN applies the
+-- resulting callable to N operands in order. The guard pops its operand.
+-- copy preserves an operand for short-circuit evaluation. enter/leave
+-- delimit lexical scopes, hoist:/closure: construct environments, and
+-- assignments use prepared references followed by store. The interpreter
+-- parameters are universal. They can record a trace of each call, input
+-- and mutation. The proof relates the two machines, not a concrete JS VM.
+-- A callback, including a recursive invocation, is observed at the call
+-- boundary. This theorem does not assert that recursive calls terminate.
+from Prim.Native.Nat use ℕ, zero, suc
+infix 4 ◌≡◌
+abbrev ◌≡◌ : {A : Type 0} → A → A → Type 0
+◌≡◌ {A = A} x y = Path A x y
+
+pub data State : Type 0 where
+  active returned failed exhausted : ℕ → State
+pub data Test : Type 0 where
+  yes no : ℕ → Test
+abbrev Host : Type 0
+Host = ℕ → ℕ → State
+abbrev Guard : Type 0
+Guard = ℕ → Test
+abbrev Run : Type 0
+Run = State → State
+-- Operation zero returns the value on the stack. Operation one models
+-- fail()'s no-return postcondition even if a host stub would return.
+abbrev activeStep : Host → ℕ → ℕ → State
+activeStep h zero s = returned s
+activeStep h (suc zero) s = failed s
+activeStep h (suc (suc op)) s = h (suc (suc op)) s
+abbrev apply : Host → ℕ → Run
+apply h op (active s) = activeStep h op s
+apply h op (returned s) = returned s
+apply h op (failed s) = failed s
+apply h op (exhausted s) = exhausted s
+abbrev choose : Test → Run → Run → State
+choose (yes s) a b = a (active s)
+choose (no s) a b = b (active s)
+abbrev branch : Guard → Run → Run → Run
+branch test a b (active s) = choose (test s) a b
+branch test a b (returned s) = returned s
+branch test a b (failed s) = failed s
+branch test a b (exhausted s) = exhausted s
+abbrev unchanged : Run
+unchanged s = s
+
+-- Unbounded family of finite observations. Fuel limits iterations per
+-- loop, including inner loops separately, never the length of a string.
+abbrev limit : Run
+limit (active s) = exhausted s
+limit (returned s) = returned s
+limit (failed s) = failed s
+limit (exhausted s) = exhausted s
+abbrev repeat : ℕ → Guard → Run → Run → Run
+repeat zero test cond body s = limit s
+repeat (suc k) test cond body s =
+  branch test (λ t. repeat k test cond body (body t)) unchanged (cond s)
+
+-- Syntax produced by the TS visitor. Expressions with short-circuiting
+-- contain a fork, and a post-test loop is a body followed by a cycle.
+pub data Plan : Type 0 where
+  skip : Plan
+  atom : ℕ → Plan
+  seq fork cycle : Plan → Plan → Plan
+abbrev execute : Plan → Host → Guard → ℕ → Run
+execute skip h g k s = s
+execute (atom op) h g k s = apply h op s
+execute (seq a b) h g k s = execute b h g k (execute a h g k s)
+execute (fork a b) h g k s = branch g (execute a h g k) (execute b h g k) s
+execute (cycle a b) h g k s = repeat k g (execute a h g k) (execute b h g k) s
+
+-- Independent continuation machine for the grammar specification.
+pub data Code : Type 0 where
+  halt : Code
+  act : ℕ → Code → Code
+  split loop : Code → Code → Code → Code
+abbrev run : Code → Host → Guard → ℕ → Run
+run halt h g k s = s
+run (act op rest) h g k s = run rest h g k (apply h op s)
+run (split a b rest) h g k s =
+  run rest h g k (branch g (run a h g k) (run b h g k) s)
+run (loop a b rest) h g k s =
+  run rest h g k (repeat k g (run a h g k) (run b h g k) s)
+
+abbrev compile : Plan → Code → Code
+compile skip rest = rest
+compile (atom op) rest = act op rest
+compile (seq a b) rest = compile a (compile b rest)
+compile (fork a b) rest = split (compile a halt) (compile b halt) rest
+compile (cycle a b) rest = loop (compile a halt) (compile b halt) rest
+
+combine : (x y z : State) → x ≡ y → y ≡ z → x ≡ z
+combine x y z p q = coe 0 1 (i. x ≡ q i) p
+
+pub preservation : (p : Plan) (c : Code) (h : Host) (g : Guard) (k : ℕ) (s : State) →
+  run c h g k (execute p h g k s) ≡ run (compile p c) h g k s
+preservation skip c h g k s = λ i. run c h g k s
+preservation (atom op) c h g k s = λ i. run c h g k (apply h op s)
+preservation (seq a b) c h g k s =
+  combine (run c h g k (execute b h g k (execute a h g k s)))
+    (run (compile b c) h g k (execute a h g k s)) (run (compile a (compile b c)) h g k s)
+    (preservation b c h g k (execute a h g k s)) (preservation a (compile b c) h g k s)
+preservation (fork a b) c h g k s =
+  λ i. run c h g k (branch g (λ t. preservation a halt h g k t i)
+    (λ t. preservation b halt h g k t i) s)
+preservation (cycle a b) c h g k s =
+  λ i. run c h g k (repeat k g (λ t. preservation a halt h g k t i)
+    (λ t. preservation b halt h g k t i) s)

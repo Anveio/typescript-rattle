@@ -1,0 +1,184 @@
+-- Words are UTF-16 sequences. Values obtained from the solver table are
+-- opaque. Record the arguments to lookup and its normal or exceptional result.
+pub data Expr : Type 0 where
+  numeral : ℕ → ℕ → Expr
+  variable : Word → ℕ → Expr
+pub data Bool : Type 0 where
+  yes no : Bool
+abbrev branch : {A : Type 0} → Bool → A → A → A
+branch yes t f = t
+branch no t f = f
+pub data Key : Type 0 where
+  own : Key
+  fixed : Word → Key
+pub data Pos : Type 0 where
+  start : Pos
+  index : ℕ → Pos
+abbrev resolveKey : Key → Word → Word
+resolveKey own k = k
+resolveKey (fixed w) k = w
+abbrev resolvePos : Pos → ℕ → ℕ
+resolvePos start s = s
+resolvePos (index n) s = n
+pub data Lookup : Type 0 where
+  lookup : Key → Pos → Lookup
+pub data Outcome (E : Type 0) : Type 0 where
+  returned : ℕ → Outcome E
+  threw : E → Outcome E
+pub data Observation (E : Type 0) : Type 0 where
+  pure : ℕ → Observation E
+  called : Word → ℕ → Outcome E → Observation E
+abbrev get : (E : Type 0) → Lookup → Word → ℕ → (Word → ℕ → Outcome E) → Observation E
+get E (lookup key pos) w s f =
+  called (resolveKey key w) (resolvePos pos s) (f (resolveKey key w) (resolvePos pos s))
+abbrev project : Lookup
+project = $projection
+pub projectionExact : (E : Type 0) (w : Word) (s : ℕ) (f : Word → ℕ → Outcome E) →
+  get E project w s f ≡ called w s (f w s)
+projectionExact E w s f = λ i. called w s (f w s)
+
+pub data Select : Type 0 where
+  readValue readStart : Select
+abbrev read : Select → ℕ → ℕ → ℕ
+read readValue n s = n
+read readStart n s = s
+abbrev fromAtom : (E : Type 0) → Expr → (Word → ℕ → Outcome E) → Observation E
+fromAtom E (numeral n s) f = pure (read $value n s)
+fromAtom E (variable w s) f = get E $variable w s f
+abbrev specAtom : (E : Type 0) → Expr → (Word → ℕ → Outcome E) → Observation E
+specAtom E (numeral n s) f = pure n
+specAtom E (variable w s) f = called w s (f w s)
+pub atomBehavior : (E : Type 0) (x : Expr) (f : Word → ℕ → Outcome E) →
+  fromAtom E x f ≡ specAtom E x f
+atomBehavior E (numeral n s) f = λ i. pure n
+atomBehavior E (variable w s) f = λ i. called w s (f w s)
+
+-- Translate the nested calls in comparison. Both helpers are arbitrary
+-- state transitions. Argument evaluation is left-to-right. A throwing
+-- operand prevents all remaining calls and preserves its exception.
+pub data Side : Type 0 where
+  l r : Side
+abbrev atSide : {A : Type 0} → Side → A → A → A
+atSide l x y = x
+atSide r x y = y
+pub data Reply (S E : Type 0) : Type 0 where
+  ok : S → Word → Reply S E
+  exception : S → E → Reply S E
+pub data Trace (A S E : Type 0) : Type 0 where
+  operand : A → Bool → Trace A S E → Trace A S E
+  failed : S → E → Trace A S E
+  combine : Word → Word → Word → Reply S E → Trace A S E
+abbrev bind : {A S E : Type 0} → Reply S E → (S → Word → Trace A S E) → Trace A S E
+bind (ok s w) k = k s w
+bind (exception s e) k = failed s e
+pub data Compare : Type 0 where
+  cmp : Side → Bool → Side → Bool → Key → Compare
+abbrev compare : (A S E : Type 0) → Compare → A → A → Word → S →
+  (S → A → Bool → Reply S E) → (S → Word → Word → Word → Reply S E) → Trace A S E
+compare A S E (cmp x c y d k) a b op s f g =
+  operand (atSide x a b) c (bind (f s (atSide x a b) c) (λ u p.
+  operand (atSide y a b) d (bind (f u (atSide y a b) d) (λ v q.
+  combine p q (resolveKey k op) (g v p q (resolveKey k op))))))
+abbrev compareCode : Compare
+compareCode = $compare
+abbrev wanted : (A S E : Type 0) → A → A → Word → S →
+  (S → A → Bool → Reply S E) → (S → Word → Word → Word → Reply S E) → Trace A S E
+wanted A S E a b op s f g =
+  operand a no (bind (f s a no) (λ u p.
+  operand b no (bind (f u b no) (λ v q. combine p q op (g v p q op)))))
+pub comparisonTrace : (A S E : Type 0) (a b : A) (op : Word) (s : S)
+  (f : S → A → Bool → Reply S E) (g : S → Word → Word → Word → Reply S E) →
+  compare A S E compareCode a b op s f g ≡ wanted A S E a b op s f g
+comparisonTrace A S E a b op s f g = λ i. wanted A S E a b op s f g
+
+-- Render an unbounded array of strings without relying on any sample
+-- lengths or on any special values for names and assumptions.
+pub data Words : Type 0 where
+  nil : Words
+  cons : Word → Words → Words
+abbrev append : Words → Words → Words
+append nil ys = ys
+append (cons x xs) ys = cons x (append xs ys)
+abbrev join : Word → Words → Word
+join d nil = empty
+join d (cons x nil) = x
+join d (cons x (cons y ys)) = cat x (cat d (join d (cons y ys)))
+abbrev enumerate : Word → (ℕ → Word) → ℕ → Words → Words
+enumerate p decimal n nil = nil
+enumerate p decimal n (cons x xs) = cons (cat p (decimal n)) (enumerate p decimal (suc n) xs)
+pub data Doc : Type 0 where
+  leaf : Word → Doc
+  add : Doc → Doc → Doc
+abbrev print : Doc → Word
+print (leaf t) = t
+print (add ldoc rdoc) = cat (print ldoc) (print rdoc)
+abbrev normalized : Doc → Word → Word
+normalized (leaf t) w = cat t w
+normalized (add ldoc rdoc) w = normalized ldoc (normalized rdoc w)
+normalizedEq : (d : Doc) (w : Word) → cat (print d) w ≡ normalized d w
+normalizedEq (leaf t) w = λ i. cat t w
+normalizedEq (add x y) w =
+  chain (cat (print (add x y)) w)
+    (cat (print x) (cat (print y) w))
+    (normalized (add x y) w)
+    (assoc (print x) (print y) w)
+    (coe 0 1 (i. cat (print x) (cat (print y) w) ≡ normalized x (normalizedEq y w i))
+      (normalizedEq x (cat (print y) w)))
+abbrev doc : Word → Words → Word → Words → (ℕ → Word) → Doc
+doc name assumptions conclusion names digits = $doc
+abbrev goalSpec : Word → Words → Word → Words → (ℕ → Word) → Word
+goalSpec name assumptions conclusion names digits = $format
+pub goalText : (name : Word) (hs : Words) (q : Word) (xs : Words) (digits : ℕ → Word) →
+  print (doc name hs q xs digits) ≡ goalSpec name hs q xs digits
+goalText name hs q xs digits =
+  coe 0 1 (i. unitRight (print (doc name hs q xs digits)) i ≡ goalSpec name hs q xs digits)
+    (normalizedEq (doc name hs q xs digits) empty)
+
+-- A regular expression restricted to nonempty literal alternatives
+-- and no flags. Prefix matching has exact UTF-16 code unit semantics.
+abbrev equal : ℕ → ℕ → Bool
+equal zero zero = yes
+equal zero (suc y) = no
+equal (suc x) zero = no
+equal (suc x) (suc y) = equal x y
+abbrev prefix : Word → Word → Bool
+prefix empty w = yes
+prefix (ch x xs) empty = no
+prefix (ch x xs) (ch y ys) = branch (equal x y) (prefix xs ys) no
+abbrev either : Bool → Bool → Bool
+either yes b = yes
+either no b = b
+abbrev atStart : Words → Word → Bool
+atStart nil w = no
+atStart (cons p ps) w = either (prefix p w) (atStart ps w)
+abbrev scan : Words → Word → Bool
+scan ps empty = atStart ps empty
+scan ps (ch c w) = either (atStart ps (ch c w)) (scan ps w)
+abbrev contains : Word → Word → Bool
+contains p empty = prefix p empty
+contains p (ch c w) = either (prefix p (ch c w)) (contains p w)
+swap : (a b c d : Bool) → either (either a b) (either c d) ≡ either (either a c) (either b d)
+swap yes b c d = λ i. yes
+swap no yes yes d = λ i. yes
+swap no yes no d = λ i. yes
+swap no no c d = λ i. either c d
+distribute : (p : Word) (ps : Words) (w : Word) →
+  scan (cons p ps) w ≡ either (contains p w) (scan ps w)
+distribute p ps empty = λ i. either (prefix p empty) (atStart ps empty)
+distribute p ps (ch c w) =
+  coe 1 0 (i. either (either (prefix p (ch c w)) (atStart ps (ch c w))) (distribute p ps w i)
+    ≡ either (contains p (ch c w)) (scan ps (ch c w)))
+    (swap (prefix p (ch c w)) (atStart ps (ch c w)) (contains p w) (scan ps w))
+abbrev anyMatch : Words → Word → Bool
+anyMatch nil w = no
+anyMatch (cons p ps) w = either (contains p w) (anyMatch ps w)
+pub searchExact : (ps : Words) (w : Word) → scan ps w ≡ anyMatch ps w
+searchExact nil empty = λ i. no
+searchExact nil (ch c xs) = searchExact nil xs
+searchExact (cons p ps) w =
+  chain (scan (cons p ps) w) (either (contains p w) (scan ps w)) (anyMatch (cons p ps) w)
+    (distribute p ps w) (λ i. either (contains p w) (searchExact ps w i))
+abbrev pattern : Words
+pattern = $regex
+pub diagnosticMatch : (line : Word) → scan pattern line ≡ anyMatch $tokens line
+diagnosticMatch line = searchExact pattern line

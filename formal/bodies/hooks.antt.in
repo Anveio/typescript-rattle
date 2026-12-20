@@ -1,0 +1,229 @@
+-- Commands with continuations are ordered effect trees. A continuation is
+-- called only on normal return. If a command raises, its original exception
+-- escapes unchanged; there are no catches in the accepted fragment. Equality
+-- of trees compares receivers, payloads, arguments and all success paths.
+-- Distinct resources and opaque JS objects use arbitrary identity tokens.
+pub data Bit : Type 0 where
+  yes no : Bit
+pub data Word : Type 0 where
+  empty : Word
+  ch : ℕ → Word → Word
+abbrev cat : Word → Word → Word
+cat empty b = b
+cat (ch c s) b = ch c (cat s b)
+pub data Words : Type 0 where
+  nil : Words
+  cons : Word → Words → Words
+pub data Slot : Type 0 where
+  absent : Slot
+  value : ℕ → Slot
+pub data Field : Type 0 where
+  pre post : Field
+pub data Definitions : Type 0 where
+  stop : Definitions
+  defn : Word → ℕ → Definitions → Definitions
+pub data Pairs : Type 0 where
+  done : Pairs
+  pair : Word → ℕ → Pairs → Pairs
+
+-- Preserve JSON and decimal interpolations as separate tokens in the
+-- renderer. Each constructor lists its literal and dynamic parts in order.
+pub data Lines : Type 0 where
+  endLines : Lines
+  useBind : Word → Word → Word → Lines → Lines
+  declare : Word → ℕ → Word → ℕ → Word → Lines → Lines
+  alias : Word → ℕ → Word → Word → Word → Lines → Lines
+
+pub data Resource : Type 0 where
+  path url : Word → Resource
+pub data Plan : Type 0 where
+  validate : ℕ → (Bit → Plan) → Plan
+  reject : Word → ℕ → Word → Plan
+  missing : Word → Word → Plan
+  freshMap : (ℕ → Plan) → Plan
+  atIndex : ℕ → ℕ → (Slot → Plan) → Plan
+  set : ℕ → Word → ℕ → Plan → Plan
+  enforce : ℕ → Field → ℕ → Word → Plan → Plan
+  returnMap : ℕ → Plan
+  inputs : ℕ → ℕ → (ℕ → Plan) → Plan
+  compute : ℕ → ℕ → Bit → (ℕ → Plan) → Plan
+  toNumber : ℕ → Plan
+  freezeArgs : Bit → ℕ → Plan
+  onLoad : ℕ → Word → Word → ℕ → Plan
+  next : Word → ℕ → Plan
+  inspect : Word → (Bit → Plan) → Plan
+  read : Resource → Word → (Word → Plan) → Plan
+  parse : Word → (Definitions → Plan) → Plan
+  bind : ℕ → (ℕ → Plan) → Plan
+  bundle : Word → Pairs → Plan
+  deliver : Word → Bit → Word → Lines → Plan
+  strip : Word → Word → (Word → Plan) → Plan
+  publish : Word → Bit → Word → Plan
+
+-- fn, args and env are object identities. m is the parameter count. The
+-- iterable carries the actual names. The index starts at zero.
+abbrev fill : ℕ → ℕ → ℕ → Words → ℕ → Plan
+fill f a e nil i = enforce f $pre e $preTag (returnMap e)
+fill f a e (cons k xs) i = atIndex a $argIndex (λ cell. elim cell [
+  absent ↦ missing $missing k |
+  value v ↦ set e $key $val (fill f a e xs (suc i)) ])
+abbrev expectedFill : ℕ → ℕ → ℕ → Words → ℕ → Plan
+expectedFill f a e nil i = enforce f pre e [[requires]] (returnMap e)
+expectedFill f a e (cons k xs) i = atIndex a i (λ cell. elim cell [
+  absent ↦ missing [[Missing argument ]] k |
+  value v ↦ set e k v (expectedFill f a e xs (suc i)) ])
+pub fillCorrect : (f a e : ℕ) (xs : Words) (n : ℕ) → fill f a e xs n ≡ expectedFill f a e xs n
+fillCorrect f a e nil n = λ j. expectedFill f a e nil n
+fillCorrect f a e (cons k xs) n = λ j. atIndex a n (λ cell. elim cell [
+  absent ↦ missing [[Missing argument ]] k |
+  value v ↦ set e k v (fillCorrect f a e xs (suc n) j) ])
+
+abbrev failArgs : ℕ → Plan
+failArgs m = reject $badStart m $badEnd
+abbrev make : ℕ → ℕ → Words → Plan
+make f a xs = freshMap (λ e. fill f a e xs 0)
+abbrev expectedBad : ℕ → Plan
+expectedBad m = reject [[expected u32 arguments (]] m [[)]]
+abbrev validateArgs : Bit → ℕ → ℕ → ℕ → Words → Plan
+validateArgs no f a m xs = $invalid
+validateArgs yes f a m xs = $valid
+abbrev entry : Bit → ℕ → ℕ → ℕ → Words → Plan
+entry no f a m xs = $unequal
+entry yes f a m xs = $equal
+abbrev intendedValidation : Bit → ℕ → ℕ → ℕ → Words → Plan
+intendedValidation no f a m xs = expectedBad m
+intendedValidation yes f a m xs = freshMap (λ e. expectedFill f a e xs 0)
+abbrev intendedEntry : Bit → ℕ → ℕ → ℕ → Words → Plan
+intendedEntry no f a m xs = expectedBad m
+intendedEntry yes f a m xs = validate a (λ b. intendedValidation b f a m xs)
+
+validationOrder : (b : Bit) (f a m : ℕ) (xs : Words) →
+  validateArgs b f a m xs ≡ intendedValidation b f a m xs
+validationOrder no f a m xs = λ j. expectedBad m
+validationOrder yes f a m xs = λ j. freshMap (λ e. fillCorrect f a e xs 0 j)
+pub inputsOrder : (same : Bit) (f a m : ℕ) (xs : Words) →
+  entry same f a m xs ≡ intendedEntry same f a m xs
+inputsOrder no f a m xs = λ j. expectedBad m
+inputsOrder yes f a m xs = λ j. validate a (λ b. validationOrder b f a m xs j)
+
+abbrev invoke : ℕ → ℕ → Plan
+invoke f a = inputs f a (λ e. compute f e $checked (λ v.
+  set e $resultKey $stored (enforce f $post e $postTag (toNumber $returned))))
+pub callOrder : (f a : ℕ) → invoke f a ≡ inputs f a (λ e. compute f e yes (λ v.
+  set e [[result]] v (enforce f post e [[ensures]] (toNumber v))))
+callOrder f a = λ j. invoke f a
+
+abbrev validateOnly : ℕ → ℕ → Plan
+validateOnly f a = $check
+pub checkOrder : (f a : ℕ) → validateOnly f a ≡ inputs f a (λ e. freezeArgs yes a)
+checkOrder f a = λ j. validateOnly f a
+
+-- The method closures are represented by their call plans on arbitrary
+-- argument identities. Metadata preserves UTF-16 text and clause order.
+pub data API : Type 0 where
+  api : Bit → Plan → Word → Plan → API
+abbrev joinTail : Words → Word
+joinTail nil = empty
+joinTail (cons w ws) = cat $sep (cat $projection (joinTail ws))
+abbrev join : Words → Word
+join nil = empty
+join (cons w ws) = cat $projection (joinTail ws)
+abbrev expectedTail : Words → Word
+expectedTail nil = empty
+expectedTail (cons w ws) = cat [[ && ]] (cat w (expectedTail ws))
+abbrev expectedJoin : Words → Word
+expectedJoin nil = empty
+expectedJoin (cons w ws) = cat w (expectedTail ws)
+tailOK : (xs : Words) → joinTail xs ≡ expectedTail xs
+tailOK nil = λ i. empty
+tailOK (cons w ws) = λ i. cat [[ && ]] (cat w (tailOK ws i))
+joined : (xs : Words) → join xs ≡ expectedJoin xs
+joined nil = λ i. empty
+joined (cons w ws) = λ i. cat w (tailOK ws i)
+abbrev expose : ℕ → ℕ → ℕ → Words → Words → API
+expose f a b ps qs = api $frozen (invoke f a) (join $metadata) (validateOnly f b)
+pub bindAgreement : (f a b : ℕ) (ps qs : Words) →
+  expose f a b ps qs ≡ api yes (invoke f a) (expectedJoin ps) (validateOnly f b)
+bindAgreement f a b ps qs = λ j. api yes (invoke f a) (joined ps j) (validateOnly f b)
+
+-- setup receives a build handle and registers one callback closure.
+abbrev register : ℕ → ℕ → Plan
+register build callback = onLoad build $namespace $filter callback
+pub setupOrder : (build callback : ℕ) → register build callback ≡ onLoad build [[file]] [[.rt]] callback
+setupOrder build callback = λ j. register build callback
+
+-- Each bind has a continuation for its own result. Building the first
+-- pair is represented as prepending to the ordered list ultimately passed
+-- to Object.fromEntries. A failure never invokes the continuation.
+abbrev entries : Definitions → (Pairs → Plan) → Plan
+entries stop k = k done
+entries (defn name f fs) k = bind f (λ b. entries fs (λ ps. k (pair $entryName b ps)))
+abbrev expectedEntries : Definitions → (Pairs → Plan) → Plan
+expectedEntries stop k = k done
+expectedEntries (defn name f fs) k = bind f (λ b. expectedEntries fs (λ ps. k (pair name b ps)))
+pub mapOrder : (fs : Definitions) (k : Pairs → Plan) → entries fs k ≡ expectedEntries fs k
+mapOrder stop k = λ i. k done
+mapOrder (defn name f fs) k = λ i. bind f (λ b. mapOrder fs (λ ps. k (pair name b ps)) i)
+
+abbrev bun : Word → Plan
+bun p = read (path p) $bunEncoding (λ s. parse s (λ fs. entries fs (bundle $loader)))
+pub bunOrder : (p : Word) → bun p ≡ read (path p) [[utf8]]
+  (λ s. parse s (λ fs. expectedEntries fs (bundle [[object]])))
+bunOrder p = λ i. read (path p) [[utf8]] (λ s. parse s (λ fs. mapOrder fs (bundle [[object]]) i))
+
+-- Node's read occurs after URL classification. A non-file URL never
+-- invokes URL pathname inspection, even if the path would otherwise match.
+abbrev emit : Definitions → ℕ → Lines
+emit stop n = endLines
+emit (defn k f fs) n =
+  declare $start $declIndex $middle f $end
+    (alias $export $aliasIndex $as k $aliasEnd (emit fs (suc n)))
+abbrev code : Definitions → ℕ → Lines
+code stop n = endLines
+code (defn k f fs) n =
+  declare [[const f]] n [[ = bind(]] f [[);]]
+    (alias [[export { f]] n [[ as ]] k [[ };]] (code fs (suc n)))
+pub rendering : (fs : Definitions) (n : ℕ) → emit fs n ≡ code fs n
+rendering stop n = λ i. endLines
+rendering (defn k f fs) n = λ i. declare [[const f]] n [[ = bind(]] f [[);]]
+  (alias [[export { f]] n [[ as ]] k [[ };]] (rendering fs (suc n) i))
+
+abbrev load : Word → Word → Plan
+load u r = read (url u) $nodeEncoding (λ s. parse s (λ fs.
+  deliver $format $short $delimiter (useBind $intro r $introEnd (emit fs 0))))
+abbrev nodePath : Bit → Word → Word → ℕ → Plan
+nodePath no u r c = $otherPath
+nodePath yes u r c = $targetPath
+abbrev node : Bit → Word → Word → ℕ → Plan
+node no u r c = $otherScheme
+node yes u r c = $fileScheme
+abbrev desiredPath : Bit → Word → Word → ℕ → Plan
+desiredPath no u r c = next u c
+desiredPath yes u r c = read (url u) [[utf8]] (λ s. parse s (λ fs.
+  deliver [[module]] yes [[\n]] (useBind [[import { bind } from ]] r [[;]] (code fs 0))))
+abbrev desiredNode : Bit → Word → Word → ℕ → Plan
+desiredNode no u r c = next u c
+desiredNode yes u r c = inspect u (λ b. desiredPath b u r c)
+pathOrder : (b : Bit) (u r : Word) (c : ℕ) → nodePath b u r c ≡ desiredPath b u r c
+pathOrder no u r c = λ i. next u c
+pathOrder yes u r c = λ i. read (url u) [[utf8]] (λ s. parse s (λ fs.
+  deliver [[module]] yes [[\n]] (useBind [[import { bind } from ]] r [[;]] (rendering fs 0 i))))
+pub nodeOrder : (b : Bit) (u r : Word) (c : ℕ) → node b u r c ≡ desiredNode b u r c
+nodeOrder no u r c = λ i. next u c
+nodeOrder yes u r c = λ i. inspect u (λ b. pathOrder b u r c i)
+
+abbrev resolveFile : (Word → Word → Word) → Word → Word → Word
+resolveFile resolve base s = resolve (cat $prefix (cat s $extension)) base
+pub relativeName : (resolve : Word → Word → Word) (base s : Word) →
+  resolveFile resolve base s ≡ resolve (cat [[./mapper/]] (cat s [[.ts]])) base
+relativeName resolve base s = λ i. resolveFile resolve base s
+
+abbrev transpile : Word → Plan
+transpile u = read (url u) $stripEncoding (λ s. strip s $origin (λ t. publish $stripFormat $stop t))
+abbrev adapter : Bit → Word → ℕ → Plan
+adapter no u c = $notListed
+adapter yes u c = $listed
+pub bootstrapOrder : (u : Word) (c : ℕ) →
+  (adapter no u c ≡ next u c) ×
+  (adapter yes u c ≡ read (url u) [[utf8]] (λ s. strip s u (λ t. publish [[module]] yes t)))
+bootstrapOrder u c = (λ i. next u c, λ i. transpile u)

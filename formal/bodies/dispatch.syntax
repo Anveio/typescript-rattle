@@ -1,0 +1,70 @@
+import "./runtime.ts";
+import {diagnostic, transform, type Mapped} from "./generate.ts";
+import {prove} from "./proof.ts";
+
+const {payload_start, remaining} = await import("./spans.rt");
+
+function mappedSource(source: string): Mapped {
+  const mapped = transform(source);
+  if (process.env.RATTLE_PROVE @enable@ "1" @logic@ @negate@mapped.diagnostics?.length) {
+    try { @action@(source); }
+    catch (error) { mapped.diagnostics = [diagnostic(source,error,@failure@)]; }
+  }
+  return mapped;
+}
+
+type Request = {id: number | string | null; method: string; params?: unknown};
+
+function request(value: unknown): Request {
+  if (!value || typeof value !== "object" || !("method" in value) || typeof value.method !== "@method@")
+    throw new Error("Missing mapper method");
+  const id = "id" in value ? value.id : @fallback@;
+  if (id @allowNull@ null && typeof id !== "@first@" && typeof id !== "@second@")
+    throw new Error("Unexpected request ID");
+  return {@idValue@, method:value.@methodValue@, params:"params" in value ? value.@paramsValue@ : undefined};
+}
+
+function handle({method,params}: Request) {
+  switch (method) {
+    case "@init@": return {positionEncoding:"@encoding@", diagnosticSource:"@label@"};
+    case "@open@": return {};
+    case "@close@": return null;
+    case "@transform@":
+      if (!params || typeof params !== "object" || !("content" in params) || typeof params.content !== "@kind@")
+        throw new Error("Expected source content");
+      return @delegate@(params.content);
+    default: throw new Error("Unknown method "+method);
+  }
+}
+
+// Decode only complete frames, even when chunks split a UTF-8 sequence.
+let pending = Buffer.alloc(0);
+for await (const chunk of process.stdin) {
+  if (chunk.length > remaining(4294967295,pending.length)) throw new RangeError("Mapper buffer exceeds u32");
+  pending = Buffer.concat([pending,chunk]);
+  for (;;) {
+    const separator = pending.indexOf("\r\n\r\n");
+    if (separator < 0) break;
+    const headers = pending.toString("latin1",0,separator).split("\r\n");
+    const lengths = headers.filter(line=>/@anchor@@header@/@flags@.test(line));
+    const match = lengths.length === 1 && /^Content-Length:[ \t]*([0-9]+)[ \t]*$/i.exec(lengths[0] ?? "");
+    const length = match ? Number(match[1]) : NaN;
+    if (!Number.isSafeInteger(length) || length > 4294967295)
+      throw new RangeError("Invalid Content-Length");
+    const start = payload_start(separator);
+    if (length > remaining(4294967295,start)) throw new RangeError("Invalid Content-Length");
+    if (length > remaining(pending.length,start)) break;
+    const end = start + length;
+    const input = request(JSON.parse(pending.toString("utf8",start,end)));
+    pending = pending.subarray(end);
+    let response;
+    try { response = {jsonrpc:"2.0", id:input.id, result:handle(input)}; }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      response = {jsonrpc:"2.0", id:input.id, error:{code:-32603,message}};
+    }
+    const body = JSON.stringify(response);
+    process.stdout.write("Content-Length: "+Buffer.byteLength(body)+"\r\n\r\n"+body);
+  }
+}
+if (pending.length) throw new Error("Incomplete mapper frame");

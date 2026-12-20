@@ -37,10 +37,10 @@ function handle({method,params}: Request) {
   }
 }
 
-// Parse one Content-Length frame at a time. Wait for a complete payload
-// before decoding it, even if a UTF-8 sequence straddles two input chunks.
+// Decode only complete frames, even when chunks split a UTF-8 sequence.
 let pending = Buffer.alloc(0);
 for await (const chunk of process.stdin) {
+  if (chunk.length > remaining(4294967295,pending.length)) throw new RangeError("Mapper buffer exceeds u32");
   pending = Buffer.concat([pending,chunk]);
   for (;;) {
     const separator = pending.indexOf("\r\n\r\n");
@@ -52,6 +52,7 @@ for await (const chunk of process.stdin) {
     if (!Number.isSafeInteger(length) || length > 4294967295)
       throw new RangeError("Invalid Content-Length");
     const start = payload_start(separator);
+    if (length > remaining(4294967295,start)) throw new RangeError("Invalid Content-Length");
     if (length > remaining(pending.length,start)) break;
     const end = start + length;
     const input = request(JSON.parse(pending.toString("utf8",start,end)));

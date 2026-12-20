@@ -1,0 +1,43 @@
+-- The semantics of a generated declaration is its ordered stream of
+-- characters and symbolic operations. Names include a mapping event.
+-- Separate atoms represent the two instantiations of the same signature.
+pub data Stream : Type 0 where
+  done : Stream
+  letter : ℕ → Stream → Stream
+  effect : ℕ → Stream → Stream
+pub data Programs : Type 0 where
+  stop : Programs
+  more : ℕ → Programs → Programs
+pub data Output : Type 0 where
+  end : Output
+  emitted : ℕ → Stream → Output → Output
+abbrev run : Stream → Programs → Output
+run body stop = end
+run body (more f fs) = emitted f body (run body fs)
+pub lift : (x y : Stream) → x ≡ y → (fs : Programs) → run x fs ≡ run y fs
+lift x y same stop = λ i. end
+lift x y same (more f fs) = λ i. emitted f (same i) (lift x y same fs i)
+
+pub data Lookup : Type 0 where
+  found missing : Lookup
+pub data Operand : Type 0 where
+  number : ℕ → Operand
+  variable : Lookup → ℕ → Operand
+pub data Return : Type 0 where
+  decimal generic : ℕ → Return
+  diagnostic : Return
+abbrev required : Operand → Return
+required (number n) = decimal n
+required (variable found t) = generic t
+required (variable missing t) = diagnostic
+
+pub data Bit : Type 0 where
+  no yes : Bit
+pub data Action : Type 0 where
+  preserved proved : ℕ → Action
+  reported : ℕ → ℕ → Action
+abbrev policy : Bit → Bit → Bit → ℕ → Action
+policy no errors ok src = preserved src
+policy yes yes ok src = preserved src
+policy yes no yes src = proved src
+policy yes no no src = reported src 102

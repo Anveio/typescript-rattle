@@ -1,0 +1,134 @@
+// Runtime companion for Bun and Node. Evaluate only parsed integer expressions.
+// No Rattle source is evaluated as JavaScript.
+import Module from "node:module";
+import {readFileSync} from "node:fs";
+import {readModule, type Body, type Clause, type Comparison, type Fn} from "./interface.ts";
+
+type Environment = ReadonlyMap<string, bigint>;
+
+const MAX = «max:#»n;
+
+function value(expr: Body, env: Environment, checked: boolean): bigint {
+  if (expr.type === "num") return BigInt(expr.value);
+  if (expr.type === "var") {
+    const entry = env.get(expr.name);
+    if (entry === undefined) throw new ReferenceError("Unknown variable " + expr.name);
+    return entry;
+  }
+  if (expr.type === "if") {
+    const branch = holds(expr.condition, env, checked) ? expr.«then:yes|no» : expr.«else:yes|no»;
+    return value(branch, env, checked);
+  }
+  const a = value(expr.left, env, checked);
+  const b = value(expr.right, env, checked);
+  let result: bigint;
+  switch (expr.op) {
+    case "+": result = a «add:+|*» b; break;
+    case "-":
+      if (checked && a «lower:<|<=|>|>=» b) throw new RangeError("u32 arithmetic out of range");
+      result = a < b ? 0n : a - b; // Natural subtraction in a contract
+      break;
+    case "*": result = a «mul:+|*» b; break;
+    default: throw new Error("Unsupported integer operation");
+  }
+  if (checked && result «upper:>|>=» MAX) throw new RangeError("u32 arithmetic out of range");
+  return result;
+}
+
+function holds(clause: Comparison, env: Environment, checked: boolean): boolean {
+  const a = value(clause.left, env, checked);
+  const b = value(clause.right, env, checked);
+  switch (clause.op) {
+    case "<": return a «Lt:<|<=|>|>=|===» b;
+    case "≤": return a «Le:<|<=|>|>=|===» b;
+    case ">": return a «Gt:<|<=|>|>=|===» b;
+    case "≥": return a «Ge:<|<=|>|>=|===» b;
+    case "≡": return a «Eq:<|<=|>|>=|===» b;
+    default: throw new Error("Unsupported comparison");
+  }
+}
+
+function enforce(clauses: readonly Clause[], env: Environment, kind: "requires" | "ensures"): void {
+  for (const clause of clauses) {
+    if (clause.when.some(guard => «guard:!|»holds(guard, env, false))) continue;
+    if («clause:!|»holds(clause, env, false)) throw new RangeError(kind + " { " + clause.text + " }");
+  }
+}
+
+type Bound = {
+  (...args: number[]): number;
+  readonly requires: string;
+  check(...args: number[]): readonly number[];
+};
+
+export function bind(fn: Fn): Bound {
+  function inputs(args: readonly number[]): Map<string, bigint> {
+    if (args.length «arity:!==|>|<» fn.params.length ||
+        !args.every(n => «isInt:Number.isInteger(n)|true» && n «nonnegative:>=|>» 0 && n «argop:<=|<» «argmax:#»)) {
+      throw new RangeError("expected u32 arguments (" + fn.params.length + ")");
+    }
+    const env = new Map<string, bigint>();
+    for (const [index, param] of fn.params.entries()) {
+      const arg = args[index];
+      if (arg === undefined) throw new RangeError("Missing argument " + param.name);
+      env.set(«key:param.name|"result"», BigInt(«val:arg|0»));
+    }
+    enforce(fn.«pre:requires|ensures», env, "requires");
+    return env;
+  }
+  function call(...args: number[]): number {
+    const env = inputs(args);
+    const answer = value(fn.body, env, «mode:true|false»);
+    env.set("result", «answer:answer|0n»);
+    enforce(fn.«post:requires|ensures», env, "ensures");
+    return Number(«ret:answer|0n»);
+  }
+  return Object.«bindFreeze:freeze|seal»(Object.assign(call, {
+    requires: fn.requires.map(c => «text:c.text|""»).join(«sep:@»),
+    check(...args: number[]): readonly number[] { «validate:inputs(args); |»return Object.«checkFreeze:freeze|seal»(args); }
+  }));
+}
+
+if (typeof Bun !== "undefined") {
+  Bun.plugin({
+    name: "typescript-rattle",
+    setup(build) {
+      build.onLoad({ filter: /\.«suffix:rt|ts»$/, namespace: «ns:@» }, ({ path }) => {
+        const functions = readModule(readFileSync(path, «encoding:@»));
+        return { loader: «loader:@», exports: Object.fromEntries(functions.map(fn => [«binding:fn.name|""», bind(fn)])) };
+      });
+    }
+  });
+} else {
+  Module.registerHooks({
+    load(url, context, next) {
+      if («rejectScheme:!|»url.startsWith("file:") «join:OR|&&» «rejectSuffix:!|»new URL(url).pathname.endsWith(".rt")) return next(url, context);
+      const functions = readModule(readFileSync(new URL(url), «nodeEncoding:@»));
+      const lines = [«intro:@» + JSON.stringify(import.meta.url) + «introEnd:@»];
+      for (const [i, fn] of functions.entries()) {
+        lines.push(«entry:@» + i + «assignment:@» + JSON.stringify(fn) + «lineEnd:@»,
+          «exported:@» + «idx:i|0» + «as:@» + JSON.stringify(fn.name) + «exportEnd:@»);
+      }
+      return {format:«nodeFormat:@», shortCircuit:«short:true|false», source:lines.join(«newline:@»)};
+    }
+  });
+}
+
+======
+// Bun loads the TypeScript sources directly. Node disables built-in type
+// stripping under node_modules. Limit the compatibility hook to our own files.
+import Module from "node:module";
+import {readFileSync} from "node:fs";
+
+if (typeof Bun === "undefined" && import.meta.url.includes("/node_modules/")) {
+  const files: ReadonlySet<string> = new Set(["interface","generate","proof","runtime","index"].map(
+    name=>new URL(«prefix:@»+name+«ext:@»,import.meta.url).href));
+  Module.registerHooks({
+    load(url,context,next) {
+      if («deny:!|»files.has(url)) return next(url,context);
+      const source = Module.stripTypeScriptTypes(readFileSync(new URL(url),«bootstrapEncoding:@»),{sourceUrl:«origin:url|""»});
+      return {format:«bootstrapFormat:@»,shortCircuit:«stop:true|false»,source};
+    }
+  });
+}
+export const {bind} = await import("./mapper/runtime.ts");

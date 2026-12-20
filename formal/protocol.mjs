@@ -84,7 +84,7 @@ async function reject(input, reason) {
   assert.match(Buffer.concat(errors).toString(), reason);
 }
 const invalidHeaders = ["X-Empty: 0", "Content-Length: -1", "Content-Length: 3x",
-  "Content-Length: 4294967296", "Content-Length: 2\r\ncontent-length: 2"];
+  "Content-Length: 4294967295", "Content-Length: 4294967296", "Content-Length: 2\r\ncontent-length: 2"];
 await Promise.all([
   ...invalidHeaders.map(header => reject(header + "\r\n\r\n{}", /RangeError: Invalid Content-Length/)),
   reject("Content-Length: 2\r\n", /[Ee]rror: Incomplete mapper frame/),

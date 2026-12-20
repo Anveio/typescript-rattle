@@ -1,0 +1,49 @@
+infix 4 ◌≐◌
+abbrev ◌≐◌ : ℕ → ℕ → Type 0
+x ≐ y = Path ℕ x y
+pub data Pair : Type 0 where
+  pair : ℕ → ℕ → Pair
+pub data Atom : Type 0 where
+  lit : ℕ → ℕ → Atom
+  param : ℕ → Atom
+  unknown : Atom
+pub data Target : Type 0 where
+  literal reference : ℕ → Target
+  reject : Target
+
+abbrev resolved : Atom → Target
+resolved (lit n start) = literal n
+resolved (param t) = reference t
+resolved unknown = reject
+
+pub data TypeCheck : Type 0 where
+  typeCheck : ℕ → ℕ → TypeCheck
+pub data Binder : Type 0 where
+  binder : ℕ → ℕ → ℕ → Binder
+pub data Field : Type 0 where
+  field : ℕ → ℕ → ℕ → ℕ → Field
+pub data Names : Type 0 where
+  empty : Names
+  cons : ℕ → Names → Names
+pub data Fields : Type 0 where
+  end : Fields
+  push : Field → Fields → Fields
+pub data Signature : Type 0 where
+  signature : ℕ → ℕ → ℕ → ℕ → Signature
+abbrev separator : ℕ → ℕ
+separator zero = 0
+separator (suc i) = 1
+abbrev inverted : ℕ → ℕ
+inverted zero = 1
+inverted (suc i) = 0
+abbrev expected : ℕ → Names → Fields
+expected i empty = end
+expected i (cons x xs) = push (field (separator i) 1 x i) (expected (suc i) xs)
+
+pub data Declarations : Type 0 where
+  done : Declarations
+  declare : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Declarations → Declarations
+
+abbrev declarations : Names → Declarations
+declarations empty = done
+declarations (cons f fs) = declare f 1 1 1 1 1 1 (declarations fs)

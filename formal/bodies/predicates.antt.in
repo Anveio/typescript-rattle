@@ -1,0 +1,97 @@
+-- Disjoint ordinary JS number cases. Both signed zeros classify as
+-- whole 0. A positive noninteger with floor n lies strictly in (n,n+1).
+-- The negative cases use magnitudes. Number classes overapproximate JS.
+pub data Number : Type 0 where
+  whole below between belowFraction : ℕ → Number
+  nan inf minusInf : Number
+abbrev Allowed : Number → Type 0
+Allowed (whole n) = n ≤ 4294967295
+Allowed (below n) = 0 < 0
+Allowed (between n) = 0 < 0
+Allowed (belowFraction n) = 0 < 0
+Allowed nan = 0 < 0
+Allowed inf = 0 < 0
+Allowed minusInf = 0 < 0
+
+-- INPUT
+
+pub data Op : Type 0 where
+  lt le gt ge eq : Op
+abbrev Intended : Op → ℕ → ℕ → Type 0
+Intended lt x y = x < y
+Intended le x y = x ≤ y
+Intended gt x y = y < x
+Intended ge x y = y ≤ x
+Intended eq x y = x ≡ y
+-- SWITCH
+
+-- Successful calls to value() yield the two mathematical operands.
+-- For iteration, each guard and goal carries its comparison outcome.
+-- All comparisons in enforce() are pure and in contract mode.
+pub data Bit : Type 0 where
+  yes no : Bit
+abbrev opposite : Bit → Bit
+opposite yes = no
+opposite no = yes
+
+abbrev guardBody : Bit → Bit
+guardBody b = $guard
+pub guardNegates : (b : Bit) → guardBody b ≡ opposite b
+guardNegates b = λ i. opposite b
+
+pub data Guards : Type 0 where
+  nil : Guards
+  test : Bit → Guards → Guards
+
+abbrev choose : Bit → Bit → Bit
+choose yes x = yes
+choose no x = x
+abbrev skip : Guards → Bit
+skip nil = no
+skip (test b gs) = choose (guardBody b) (skip gs)
+
+abbrev implies : Guards → Bit → Bit
+implies nil b = b
+implies (test yes gs) b = implies gs b
+implies (test no gs) b = yes
+
+-- The modeled exception retains its class and message fragments, before
+-- host concatenation. The two arbitrary naturals encode the unmodified
+-- clause kind and text, with no assumption of distinctness.
+pub data Word : Type 0 where
+  end : Word
+  ch : ℕ → Word → Word
+pub data Result : Type 0 where
+  ok : Result
+  rangeError : ℕ → Word → ℕ → Word → Result
+pub data Clauses : Type 0 where
+  finished : Clauses
+  clause : Guards → Bit → ℕ → Clauses → Clauses
+abbrev raiseIf : Bit → Result → Result → Result
+raiseIf yes failure later = failure
+raiseIf no failure later = later
+abbrev step : Bit → Bit → ℕ → ℕ → Result → Result
+step yes b k t later = later
+step no b k t later = raiseIf ($throw) (rangeError $a $open $z $close) later
+abbrev run : Clauses → ℕ → Result
+run finished k = ok
+run (clause gs b t cs) k = step (skip gs) b k t (run cs k)
+
+abbrev outcome : Bit → ℕ → ℕ → Result → Result
+outcome yes k t later = later
+outcome no k t later = rangeError k (ch 32 (ch 123 (ch 32 end))) t (ch 32 (ch 125 end))
+abbrev firstFailure : Clauses → ℕ → Result
+firstFailure finished k = ok
+firstFailure (clause gs b t cs) k = outcome (implies gs b) k t (firstFailure cs k)
+
+guardedStep : (gs : Guards) (b : Bit) (k t : ℕ) (r : Result) →
+  step (skip gs) b k t r ≡ outcome (implies gs b) k t r
+guardedStep nil yes k t r = λ i. r
+guardedStep nil no k t r = λ i. outcome no k t r
+guardedStep (test yes gs) b k t r = guardedStep gs b k t r
+guardedStep (test no gs) b k t r = λ i. r
+
+pub enforceAgreement : (cs : Clauses) (k : ℕ) → run cs k ≡ firstFailure cs k
+enforceAgreement finished k = λ i. ok
+enforceAgreement (clause gs b t cs) k =
+  λ i. guardedStep gs b k t (enforceAgreement cs k i) i

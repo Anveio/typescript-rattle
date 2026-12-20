@@ -1,0 +1,53 @@
+-- A finite trace of the byte decoder. A refill corresponds to either
+-- break in the inner loop. An accepted request carries its parsed ID
+-- and an observation of handle. All token payloads are opaque identities.
+-- A bad JSON request or malformed frame ends the trace before dispatch.
+pub data Result : Type 0 where
+  success failure : ℕ → Result
+pub data Events : Type 0 where
+  done partial invalid : Events
+  refill : Events → Events
+  message : ℕ → Result → Events → Events
+pub data Envelope : Type 0 where
+  reply : ℕ → ℕ → Result → ℕ → Envelope
+pub data Output : Type 0 where
+  finished truncated rejected : Output
+  write : ℕ → Envelope → Output → Output
+abbrev Width : Type 0
+Width = Envelope → ℕ
+
+-- Wire specification. Version 2 denotes "2.0". The code field is
+-- represented by the absolute value of a negative JSON-RPC error code.
+abbrev expected : Width → Events → Output
+expected bytes done = finished
+expected bytes partial = truncated
+expected bytes invalid = rejected
+expected bytes (refill xs) = expected bytes xs
+expected bytes (message key (success x) xs) =
+  write (bytes (reply 2 key (success x) 0)) (reply 2 key (success x) 0) (expected bytes xs)
+expected bytes (message key (failure x) xs) =
+  write (bytes (reply 2 key (failure x) 32603)) (reply 2 key (failure x) 32603) (expected bytes xs)
+
+-- Lowered response builder and output continuation.
+abbrev wrap : ℕ → Result → Envelope
+wrap key (success x) = reply $successVersion $successKey (success x) 0
+wrap key (failure x) = reply $failureVersion $failureKey (failure x) $code
+abbrev emit : Width → Width → Envelope → Output → Output
+emit bytes units body rest = write ($measure body) body rest
+abbrev pump : Width → Width → Events → Output
+pump bytes units done = $done
+pump bytes units partial = $partial
+pump bytes units invalid = rejected
+pump bytes units (refill xs) = pump bytes units xs
+pump bytes units (message key r xs) = emit bytes units (wrap key r) (pump bytes units xs)
+
+pub orderedReplies : (bytes units : Width) (xs : Events) →
+  pump bytes units xs ≡ expected bytes xs
+orderedReplies bytes units done = λ i. finished
+orderedReplies bytes units partial = λ i. truncated
+orderedReplies bytes units invalid = λ i. rejected
+orderedReplies bytes units (refill xs) = orderedReplies bytes units xs
+orderedReplies bytes units (message key (success x) xs) =
+  λ i. write (bytes (reply 2 key (success x) 0)) (reply 2 key (success x) 0) (orderedReplies bytes units xs i)
+orderedReplies bytes units (message key (failure x) xs) =
+  λ i. write (bytes (reply 2 key (failure x) 32603)) (reply 2 key (failure x) 32603) (orderedReplies bytes units xs i)
