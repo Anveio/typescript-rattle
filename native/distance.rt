@@ -1,4 +1,4 @@
-// A native-only example. The TypeScript mapper does not parse branches.
+// Both Rattle and the mapper check subtraction in the selected branch.
 #[total]
 pub fn distance(a: u32, b: u32) -> u32
 {

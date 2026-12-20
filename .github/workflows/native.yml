@@ -12,6 +12,7 @@ on:
       - 'bench/feedback.mjs'
       - 'dogfood/*.rt'
       - 'dogfood/panel.mjs'
+      - 'ky/policy/*.rt'
 permissions:
   contents: read
 jobs:
@@ -48,8 +49,10 @@ jobs:
         id: ready
       - name: Prove the module imported by TypeScript
         run: node scripts/native.mjs src/cuts.rt
-      - name: Prove native code outside the mapper grammar
+      - name: Prove a conditional with safe subtraction on each path
         run: node scripts/native.mjs native/distance.rt
+      - name: Prove both Ky retry header policies
+        run: node scripts/native.mjs ky/policy/partial.rt ky/policy/both.rt
       - name: Prove both production helpers and all 99 generated functions
         run: |
           node dogfood/panel.mjs > "$RUNNER_TEMP/panel.rt"
