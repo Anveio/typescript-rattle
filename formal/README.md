@@ -2,6 +2,8 @@
 
 `bun run test:mapper` checks the algorithm that orders numeric literals, the comparison rules used to translate contracts, and the input witnesses. It also runs the real TypeScript 7.1.2 compiler on the mapper's type aliases. Run `bun install --frozen-lockfile --ignore-scripts` and `bun run setup:antt` once or set `ANTT` to the checker executable.
 
+[Browse the production proof report](https://anveio.github.io/typescript-rattle/proofs/) for a specific source line and the assumptions behind its contract. [Replay the source proofs](bodies/README.md) with `bun run verify:source`. The following sections explain additional mathematical and compiler checks.
+
 ## 1. Does the literal checker order the numbers correctly?
 
 For canonical unsigned decimals `xs` and `ys`, the [AnTT theorem](order.antt.in) states
@@ -42,17 +44,19 @@ bun run test:self                     # model proofs, source mutations and real 
 
 **Four of four production Rattle functions have checked contracts.** The [native x86-64 job](https://github.com/Anveio/typescript-rattle/actions/runs/50622455285) independently built both modules with proof checking enabled. [The inventory](self.mjs) reads every mapper module, requires a total annotation and postcondition for every Rattle function, and checks for witnesses and universal obligations. The four functions calculate the byte position after a header, remaining length, a clamped source offset and the new lower bound in a constraint solver.
 
-**Whole-program verification is open.** Seven TypeScript files remain in scope. A model proof checks a stated property under assumptions. A source digest or an extracted operator helps detect drift between a model and its implementation. Neither proves that arbitrary TypeScript behaves like its model.
+**All 78 TypeScript bodies have conditional checks.** The [report](bodies/report.json) includes two checks per TypeScript body, a property and an AST translation. [Module startup](bodies/startup.ts) and [response order](bodies/stream.antt.in) have additional checks outside the function count. The [native client](https://github.com/Anveio/typescript-rattle/actions/runs/50627582505) uses the four Rattle functions and five translated callback bodies. These callbacks already appear in the 78.
+
+**Whole-program verification is open.** The AST translations cover a closed subset of TypeScript. Some theorems say that two sequences of effects agree given the same primitives. They do not say that a regex implements the Rattle grammar, that every recursive call terminates or that a host operation satisfies its contract. The [build-time translators](bodies/) are trusted verification tooling outside the runtime package.
 
 | Production source | Property checked | What still needs to be trusted or proved |
 |---|---|---|
 | [interface.ts](../mapper/interface.ts) | [Scanner progress, nesting, limits and precedence](parser.mjs) | Token recognition, complete grammar and fidelity of the parsed tree |
 | [rules.ts](../mapper/rules.ts) | [Ordering and operator policies](generate.mjs), [finite literal unions](signatures.mjs) | TypeScript inference, distribution and behavior at compiler limits |
-| [generate.ts](../mapper/generate.ts) | [Both call signatures and 25 comparison cases](signatures.mjs), [span bounds](transport.mjs) | Rendering, symbol correspondence and editor behavior |
-| [proof.ts](../mapper/proof.ts) | [Comparison lowering](lowering.mjs), [least admissible update and conflicts](solver.mjs), [exhaustive branch obligations](paths.mjs) | Translation from parsed expressions to proof terms, outer loop, process execution and checker output |
-| [runtime.ts](../mapper/runtime.ts) | [Inductive evaluation model](runtime.mjs) for checked arithmetic, branches, comparisons, guards and inputs | Bindings, JS numeric conversions, host loaders and interpreter correspondence |
-| [index.ts](../mapper/index.ts) | [Complete frames consume the right bytes and make progress, incomplete frames wait](transport.mjs) | Delimiter detection, header and JSON decoding, I/O and dispatch. Buffer size must fit a u32. |
-| [register.ts](../register.ts) | [Generated entry consistency](../scripts/node-entry.mjs) and installation tests only | Node module hooks, type stripping and platform behavior |
+| [generate.ts](../mapper/generate.ts) | [Both call signatures and 25 comparison cases](signatures.mjs), [span bounds](transport.mjs) | Host string operations, symbol correspondence and editor behavior |
+| [proof.ts](../mapper/proof.ts) | [Comparison lowering](lowering.mjs), [least admissible update and conflicts](solver.mjs), [exhaustive branch obligations](paths.mjs) | Semantic correspondence of emitted formulas to Rattle, search completeness, process and checker behavior |
+| [runtime.ts](../mapper/runtime.ts) | [Inductive evaluation model](runtime.mjs) for checked arithmetic, branches, comparisons, guards and inputs | [Agreement for all four production helpers](bodies/bridge.ts) assumes parsed inputs, bindings and exact BigInt operations. Host loaders remain trusted |
+| [index.ts](../mapper/index.ts) | [Complete frames consume the right bytes and make progress, incomplete frames wait](transport.mjs) | [Reply order, IDs and byte counts](bodies/stream.ts) assume correct decoder events, serialization and writes. The byte limit includes the header. |
+| [register.ts](../register.ts) | [Bootstrap order and hook forwarding](bodies/hooks.ts), [generated entry consistency](../scripts/node-entry.mjs) and installation tests | Node module hooks, type stripping and platform behavior |
 
 Inspect the checked models under `.rattle-proofs/self/*/src/Lib.antt`. AnTT, its native naturals, the host toolchains and the model-to-source correspondence remain in the trust base.
 

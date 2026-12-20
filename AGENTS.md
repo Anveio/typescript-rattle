@@ -38,6 +38,15 @@ The root package manifest serves consumers installing from GitHub. The local `fi
 4. Test `bun run verify` and `bun run test:proof` with `ANTT` set to the absolute checker path, or build it with `bun run setup:antt` first. Inspect the generated theorem. The pinned upstream revision is in [scripts/setup-antt.sh](scripts/setup-antt.sh).
 5. Check that an invalid edit produces the intended failure. A tactic refusal may indicate a missing lemma. Never treat that alone as a concrete bug. Do not skip a clause or enable unproved builds to make a test pass.
 
+## Changing the mapper itself
+
+Run `bun run verify` with Bun installed. It also checks the generated Node entry, runs the compiler in proof mode and checks the [production proof report](formal/bodies/report.json). Run `bun run test:self` for the protocol tests and `bun run test:mapper` for the compiler checks.
+
+* Match each original body to its source, independent contract and [AST translation](formal/bodies/README.md). Add a mutation that fails at the intended theorem. Preserve the original inventory when moving code and document line changes. The checker rejects unknown, missing and duplicate rows.
+* Changes to a mapper-owned Rattle helper must preserve its input witness, arithmetic obligations, [interpreter agreement](formal/bodies/bridge.ts) and native proof. Update both language paths when changing evaluation.
+* Review the generated AnTT and all assumptions before `bun formal/bodies/check.ts --update`. Review the report diff, then rerun `bun run verify` without the update flag. An updated hash alone never establishes a property.
+* Keep `bun bench/self/inventory.mjs --require-full` separate. It requires direct Rattle contracts for every production callable. It still fails while TypeScript bodies remain.
+
 ## Proof boundaries
 
 Only the recognized expression language is modeled. `requires` compares individual parameters or constants with `<`, `≤`, `>`, `≥` or `≡`. Separate AnTT operators from names with spaces. Multiple clauses are conjunctive. Function bodies may use parentheses. Each expression has a limit of 128 atoms or groups. Tail-position `if x < y { ... } else { ... }` also supports `>` with atomic operands. The limit is 32 conditions per function. Up to 16 implications may guard a postcondition. Prove each branch’s arithmetic without its postcondition guards. Loops, user-defined types, imports between Rattle modules and execution of native binaries by the JS loaders remain unsupported.
@@ -55,7 +64,9 @@ RATTLE_ROOT=/path/to/checkout/rattle bun run verify:native
 RATTLE_ROOT=/path/to/checkout/rattle bun scripts/native.mjs src/cuts.rt
 ```
 
-The wrapper copies each trusted file into a temporary standalone `rattle_library` inside that checkout and invokes a proof-enabled Bazel build with the default tactic. It cleans up the temporary package. [The first x86-64 run](https://github.com/Anveio/typescript-rattle/actions/runs/50615388220) proved both examples and rejected the false postcondition on the expected return goal. The workflow only runs on a manual dispatch or selected changes on main. For new trusted examples, add the files explicitly to the native verification step. Keep a known bad case that must fail on its intended goal.
+The command runs two checks. [The closed program](formal/native/verdict.sh) combines all mapper Rattle helpers, five generated projections and a client in `rattle_binary` with `proved = True` and `axioms = []`. It executes the verified client, changes one reachable predicate in a temporary copy and requires a return-proof failure. [The Linux run](https://github.com/Anveio/typescript-rattle/actions/runs/50627582505) records both outcomes. The [upstream trust model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) explains why a library build alone cannot supply the whole-program verdict.
+
+The standalone module wrapper copies each trusted file into a temporary standalone `rattle_library` inside that checkout and invokes a proof-enabled Bazel build with the default tactic. It cleans up the temporary package. [The first x86-64 run](https://github.com/Anveio/typescript-rattle/actions/runs/50615388220) proved both examples and rejected the false postcondition on the expected return goal. The workflow only runs on a manual dispatch or selected changes on main. For new trusted examples, add the files explicitly to the native verification step. Keep a known bad case that must fail on its intended goal.
 
 The [workflow](.github/workflows/native.yml) uses a [pinned community setup action](https://github.com/CS21B043/setup-rattle/blob/904e1c6fca6a3562a1964d2b281451dd12ba0316/action.yml) and an unofficial bootstrap of Rattle revision `3237c1496bb7566637d2bacf51c67d8c984d4e56`. It independently checks the [reported compiler SHA-256](https://github.com/anthropics/rattle/issues/13) and fetches upstream sources at that revision. The binary has no Anthropic release signature. To avoid trusting a community binary, bootstrap it locally following upstream’s instructions. The Linux job uses read-only repository permissions, no persisted checkout credentials and no shared proof cache. Do not run arbitrary PR code with secrets.
 

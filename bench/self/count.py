@@ -13,6 +13,9 @@ groups = {
     "TypeScript": [*root.glob("mapper/**/*.ts"), root / "register.ts"],
     "Rattle": list(root.glob("mapper/**/*.rt")),
     "proofs_and_tests": [
+        *root.glob("formal/bodies/*.ts"), *root.glob("formal/bodies/*.antt.in"),
+        *root.glob("formal/bodies/*.syntax"), *root.glob("formal/native/*.rt"),
+        *root.glob("formal/native/*.sh"),
         *root.glob("formal/*.mjs"), *root.glob("formal/*.antt.in"),
         *root.glob("scripts/test-*.mjs"), root / "test.mjs", root / "bun.test.mjs",
     ],
@@ -35,7 +38,7 @@ for group, paths in groups.items():
     total += subtotal
     print(group, subtotal)
 print("Total", total)
-target = here / "source-tokens.csv"
+target = here / "current-tokens.csv"
 if "--check" in sys.argv:
     if target.read_bytes() != output.getvalue().encode():
         sys.exit("Source or count changed. Review before replacing the measurement.")

@@ -62,7 +62,12 @@ RATTLE_PROVE=1 bun run check:mapper
 bun run test:self
 ```
 
-[Native Rattle](https://github.com/Anveio/typescript-rattle/actions/runs/50623442074) and AnTT check all four Rattle functions. Across the [full implementation](bench/self/callables.csv), that is **4 of 82 callable bodies**. [Separate proofs](formal/README.md) cover properties of the parser, literal checker, branch traversal, solver, runtime and framing models. Whole-program verification remains open.
+Run `bun run verify:source` to check the [82 production functions and callbacks](https://anveio.github.io/typescript-rattle/proofs/). The [audit guide](formal/bodies/README.md) shows how to inspect a proof and its assumptions.
+
+* **4 Rattle functions** have direct contracts. [A native Linux build](https://github.com/Anveio/typescript-rattle/actions/runs/50627582505) checked a linked client using those functions and five translated callbacks. It also rejected a deliberately incorrect return value.
+* **78 TypeScript bodies** have conditional AnTT proofs generated from their syntax trees. They cover properties such as first-error propagation, branch order and which arguments reach a callback. The [interpreter proof](formal/bodies/README.md#does-the-interpreter-deliver-the-four-rattle-contracts) also checks all four helpers for every valid input.
+
+**Whole-program verification remains open.** The translators, host behavior and calls between models still require trust. The native client exercises a subset of the mapper. Installing the package does not generate proofs for arbitrary TypeScript.
 
 ## Add Rattle to an existing TypeScript project
 

@@ -49,22 +49,38 @@ We excluded the generated Node entry to avoid double counting, along with depend
 
 [Development usage](build.csv) for the TypeScript port and its verification work through the code commit was **60,883 output tokens**, **384,310 uncached input plus output**, and **30,671,591 tokens including cache hits**. These are cumulative-counter deltas for the coordinating session and final counters for three supporting sessions. Of those, 30,287,281 were cached input tokens, including repeated conversation history. The work started with the earlier JavaScript mapper. Earlier development, subsequent benchmarking, publication and monitoring are excluded. The cost of building a reusable tool and the marginal saving from one use are different quantities.
 
+### Current source after adding the TypeScript proofs
+
+The [updated inventory](current-tokens.csv) measures [the implementation with the interpreter agreement proofs](https://github.com/Anveio/typescript-rattle/tree/fa38b5d97061be5e4a1730b14878d748c3dc20c7). It keeps the earlier table and trial counters intact.
+
+| Source scope | Text tokens |
+|---|---:|
+| TypeScript implementation and Node entry source | 8,074 |
+| Production Rattle modules | 414 |
+| **Production source** | **8,488** |
+| Proofs, generators, tests and native client | 150,785 |
+| Build, setup and verification scripts | 1,659 |
+| **Total across these files** | **160,932** |
+
+The larger verification suite includes specialized TypeScript translators, closed grammars, AnTT templates and the native client, including its generated projections. It excludes reports and generated AnTT output. Most of these checks describe this particular implementation. A new project needs its own contracts and evidence. These source counts cannot predict a user's token savings or the cost of a Rattle rewrite.
+
 ## How much of the mapper has direct proofs?
 
-[The inventory](callables.csv) includes every TypeScript callable body in `mapper/` and `register.ts`, including anonymous callbacks, and every function in the mapper's Rattle modules. **4 of 82 bodies** have direct Rattle contract proofs. Those four are all the Rattle functions used by the mapper. The other 78 TypeScript bodies remain open under this criterion. Module initialization, type aliases, generated declarations and host semantics are additional obligations. See the [proof scope by source file](../../formal/README.md#where-does-the-mapper-use-itself) for the mathematical properties checked on separate models.
+[The inventory](callables.csv) includes every TypeScript callable body in `mapper/` and `register.ts`, including anonymous callbacks, and every function in the mapper's Rattle modules. **4 of 82 bodies** have direct Rattle contract proofs. Those four are all the Rattle functions used by the mapper. All 78 TypeScript bodies have [conditional proofs](../../formal/bodies/README.md). The proofs depend on assumptions about host operations, called functions and the translation from TypeScript. The [report](../../formal/bodies/report.json) also records startup and protocol properties separately. The [native client](https://github.com/Anveio/typescript-rattle/actions/runs/50627582505) includes five callback translations, counted once under their original TypeScript locations. Whole-program verification remains open.
 
 ## Reproduce the checks
 
 From a clone with [Bun and AnTT set up](../../README.md#prove-the-implementation), run the following. Replaying the ten submissions and the policy edit makes no agent requests. Usage counters remain historical.
 
 ```sh
+bun run verify:source
 bun run test:self
 bun bench/self/inventory.mjs
 bun bench/self/replay.mjs
 bun bench/self/plot.mjs
 ```
 
-`bun bench/self/inventory.mjs --require-full` exits with failure while any callable body is open. That gate currently fails. For an independent source recount, install `tiktoken==0.14.0` in a Python environment and run `python3 bench/self/count.py --check`.
+`bun bench/self/inventory.mjs --require-full` exits with failure while any callable body is open. That gate currently fails. For an independent recount of the current source, install `tiktoken==0.14.0` in a Python environment and run `python3 bench/self/count.py --check`.
 
 To collect fresh data, use `bun bench/self/prepare.mjs` once in a clean checkout. Assign each directory under `bench/run/reuse/` to a fresh agent in numeric order. The timed trials ran with Node available on the host. The replay script also supports Bun-only machines by launching the compiler via `bun --bun run tsc`. Supply this prompt, substituting the absolute trial directory.
 

@@ -94,7 +94,7 @@ For each implementation, write a successful example, an invalid literal, a bad d
 
 In [Ky's retry-header migration](../ky/policy/both.rt), `first_header` selects the first present header and `allow_timestamp` decides whether a value may be an epoch. The TypeScript wrapper still retrieves strings from Fetch. It can throw and must stop reading after the first match. The [production harness](../ky/production.mjs) checks both behaviors independently.
 
-The [mapper itself](../mapper/index.ts) takes this approach. Its TypeScript implementation uses Rattle to calculate byte and source offsets and update solver bounds. In a repository clone, run `RATTLE_PROVE=1 bun run check:mapper` after setup. Then `bun run test:self` checks the proofs and rejects deliberately broken copies. The [source inventory](../bench/self/callables.csv) distinguishes four Rattle contract proofs from the remaining 78 TypeScript callable bodies.
+The [mapper itself](../mapper/index.ts) takes this approach. Its TypeScript implementation uses Rattle to calculate byte and source offsets and update solver bounds. In a repository clone, run `RATTLE_PROVE=1 bun run check:mapper` after setup. Then `bun run test:self` checks the proofs and rejects deliberately broken copies. Run `bun run verify:source` for the [per-function checks](https://anveio.github.io/typescript-rattle/proofs/). The four Rattle helpers have direct contracts. The 78 TypeScript bodies have conditional proofs, including a check that the runtime evaluator delivers the four helpers’ contracts for every valid input. These proofs rely on the translations, host operations and assumptions about called functions. Whole-program verification remains open.
 
 ## Common questions
 

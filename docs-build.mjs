@@ -1,5 +1,6 @@
 // Build the static GitHub Pages guide from the same Markdown shown on GitHub.
 import {readFileSync,writeFileSync} from "node:fs";
+import {renderProofReport} from "./docs-proof.mjs";
 import assert from "node:assert/strict";
 process.chdir(import.meta.dirname);
 const url="https://anveio.github.io/typescript-rattle/";
@@ -72,4 +73,5 @@ highlight();addEventListener("scroll",highlight,{passive:true});
 `;
 writeFileSync("docs/index.html",html);
 writeFileSync("docs/.nojekyll","");
-writeFileSync("docs/sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+url+'</loc></url></urlset>\n');
+writeFileSync("docs/sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+url+'</loc></url><url><loc>'+url+'proofs/</loc></url></urlset>\n');
+renderProofReport(repo,url,html.split("<style>")[1].split("</style>")[0]);
