@@ -1,0 +1,16 @@
+// A closed native client, not the Bun/Node process. All reachable calls go
+// through the full program verdict, with no foreign functions or axioms.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let a = payload_start(0);
+    let b = remaining(8, a);
+    let c = clamp_offset(9, b);
+    let d = relax_bound(c, 0, 1);
+    let e = export_name(Named { name: d });
+    let f = requirement_text(Printed { text: e });
+    let g = clause_text(Printed { text: f });
+    let h = runtime_text(Printed { text: g });
+    if unconditional(h - 5) { 0 } else { 1 }
+}

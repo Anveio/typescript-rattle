@@ -1,0 +1,43 @@
+// Generated from the complete arrow expressions in the production mapper.
+// Type parameters carry the field payload unchanged.
+pub struct Named<T> { pub name: T }
+pub struct Printed<T> { pub text: T }
+
+#[total]
+pub fn export_name<T>(item: Named<T>) -> T
+    ensures { result ≡ item.name }
+{
+    let Named { name } = item;
+    name
+}
+
+#[total]
+pub fn requirement_text<T>(item: Printed<T>) -> T
+    ensures { result ≡ item.text }
+{
+    let Printed { text } = item;
+    text
+}
+
+#[total]
+pub fn clause_text<T>(item: Printed<T>) -> T
+    ensures { result ≡ item.text }
+{
+    let Printed { text } = item;
+    text
+}
+
+#[total]
+pub fn runtime_text<T>(item: Printed<T>) -> T
+    ensures { result ≡ item.text }
+{
+    let Printed { text } = item;
+    text
+}
+
+#[total]
+pub fn unconditional(count: u32) -> bool
+    ensures { result ≡ true ↔ count ≡ 0 }
+{
+    count == 0
+}
