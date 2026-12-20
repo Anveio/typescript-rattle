@@ -5,7 +5,7 @@
 
 Move one function to [Rattle](https://github.com/anthropics/rattle) and keep its callers in TypeScript. This open-source TypeScript 7.1 content mapper checks literal arguments at compile time. Bun runs the function and checks dynamic inputs. AnTT can prove its arithmetic contracts at build time.
 
-[TypeScript to Rattle migration guide](https://anveio.github.io/typescript-rattle/) · [Ky production case study](ky/README.md) · [Agent instructions](AGENTS.md) · [Benchmark data](bench/README.md)
+[TypeScript to Rattle migration guide](https://anveio.github.io/typescript-rattle/) · [Ky production case study](ky/README.md) · [Agent instructions](AGENTS.md) · [Agent token costs](bench/self/README.md)
 
 ```ts
 import { frame_count } from "./cuts.rt";
@@ -46,10 +46,23 @@ Change a call to `frame_count(2, 2)`. The compiler rejects the empty interval. N
 bun run setup:antt  # once, with Git, rustup and a native build toolchain
 bun run verify
 bun run test:mapper
+bun run test:self
 bun run test:ky
 ```
 
 If you already built [AnTT](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt), set `ANTT` to the executable's absolute path. Try replacing `end - first` with `end - first - 1`. The signature still type-checks. `RATTLE_PROVE=1 bun run check` rejects the implementation. Inspect the generated proofs in `.rattle-proofs/` after `bun run verify`.
+
+## How the mapper uses itself
+
+The [mapper](mapper/) runs from strict TypeScript on Bun. It imports [Rattle framing and diagnostic helpers](mapper/spans.rt) and a [solver update](mapper/bounds.rt) in production. Follow the calls in [index.ts](mapper/index.ts), [generate.ts](mapper/generate.ts) and [proof.ts](mapper/proof.ts). The Node adapter [register.mjs](register.mjs) is generated from [register.ts](register.ts).
+
+```sh
+bun run check:mapper
+RATTLE_PROVE=1 bun run check:mapper
+bun run test:self
+```
+
+[Native Rattle](https://github.com/Anveio/typescript-rattle/actions/runs/50623442074) and AnTT check all four Rattle functions. Across the [full implementation](bench/self/callables.csv), that is **4 of 82 callable bodies**. [Separate proofs](formal/README.md) cover properties of the parser, literal checker, branch traversal, solver, runtime and framing models. Whole-program verification remains open.
 
 ## Add Rattle to an existing TypeScript project
 
@@ -74,7 +87,7 @@ The adapter supports public `u32` functions, `+`, `-`, `*`, tail-position `if` /
 
 * [Ky on TypeScript 7.1](ky/README.md) shows a working migration of retry-header decisions and checks additional properties against Ky's original TypeScript. The 44 functions with checked properties account for 10.07% of emitted JavaScript tokens. The full client remains unverified.
 * [A five-byte progress counterexample](examples/ky-progress/README.md) shows how a malformed header can make the reported percentage decrease by one floating-point step.
-* [Mapper proofs](formal/README.md) cover the decimal comparison model and both directions of the comparison translations. Another 1,187 TypeScript assertions exercise real compiler behavior. The parser, source translation, correspondence with the models and JavaScript runtime remain trusted.
-* [Timing and token experiments](bench/README.md) measured 9.3–10.1× faster invalid-call feedback than warm native proof builds in two runs. Native builds also verify the implementation. The eight-function benchmark measures different migration scopes. It cannot predict the cost of rewriting Ky.
+* [Five pairs of agent trials](bench/self/README.md) exposed the same two Ky policies to TypeScript. With setup provided, using the mapper took **57.4% fewer generated tokens** and **32.9% less time** than writing bindings by hand. Including cached input, the token reduction was 0.7%.
+* [Timing and token experiments](bench/README.md) measured a median of 199 ms for invalid calls versus 1,774 ms for warm native proof builds with this version. Native builds also verify the implementation. The eight-function benchmark measures different migration scopes. It cannot predict the cost of rewriting Ky.
 
 [Extend the mapper](AGENTS.md) · [Rattle language guide](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md) · [MIT license](LICENSE)

@@ -94,6 +94,8 @@ For each implementation, write a successful example, an invalid literal, a bad d
 
 In [Ky's retry-header migration](../ky/policy/both.rt), `first_header` selects the first present header and `allow_timestamp` decides whether a value may be an epoch. The TypeScript wrapper still retrieves strings from Fetch. It can throw and must stop reading after the first match. The [production harness](../ky/production.mjs) checks both behaviors independently.
 
+The [mapper itself](../mapper/index.ts) takes this approach. Its TypeScript implementation uses Rattle to calculate byte and source offsets and update solver bounds. In a repository clone, run `RATTLE_PROVE=1 bun run check:mapper` after setup. Then `bun run test:self` checks the proofs and rejects deliberately broken copies. The [source inventory](../bench/self/callables.csv) distinguishes four Rattle contract proofs from the remaining 78 TypeScript callable bodies.
+
 ## Common questions
 
 ### Can I verify my existing TypeScript without rewriting it?
@@ -110,6 +112,10 @@ Yes. With Node 26, install the same dependencies with npm, run `npx tsc --noEmit
 
 ### Does this save AI agent tokens?
 
-[The published measurements](../bench/README.md) compare specific tasks. For a fair comparison, give both agents the same specification, required coverage and acceptance tests. Include retries, proof failures and integration work. Report generated tokens separately from cached input. A proof of one component cannot establish the total cost of verifying or rewriting an entire application.
+In [five paired trials](../bench/self/README.md), agents exposed the same two Ky retry functions to TypeScript. With the Rattle code and dependencies supplied, reusing the mapper reduced generated tokens by 57.4% and agent time by 32.9% compared with writing bindings by hand. Uncached input plus output fell 11.7%. Counting cached input too, the difference was 0.7%.
+
+After a policy edit, all five mapper bindings tracked the new result. All five handwritten copies needed an update. The [replay script](../bench/self/replay.mjs) checks both versions locally.
+
+For a fair comparison, give both agents the same specification, required coverage and acceptance tests. Include retries, proof failures and integration work. Report generated tokens separately from cached input. A proof of one component cannot establish the total cost of verifying or rewriting an entire application.
 
 [Project home](../README.md) · [Instructions for coding agents](../AGENTS.md) · [Check the mapper itself](../formal/README.md)

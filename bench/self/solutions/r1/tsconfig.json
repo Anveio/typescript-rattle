@@ -1,0 +1,15 @@
+{
+  "contentMappers": [{"package": "typescript-rattle", "extensions": [".rt"]}],
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "types": []
+  },
+  "include": [
+    "*.ts"
+  ]
+}

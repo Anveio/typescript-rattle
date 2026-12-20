@@ -1,0 +1,71 @@
+# What does an agent save by reusing the mapper?
+
+For **one binding task** with the dependencies and Rattle code supplied, agents using this mapper generated **57.4% fewer tokens** and finished in **32.9% less time** across five pairs. Counting all input, including cache hits, the token reduction was **0.7%**. All ten agents passed on the first attempt.
+
+![Agent time and token totals across five paired trials of two Ky retry functions](reuse.svg)
+
+## What the agents did
+
+Expose [two existing Ky retry policy functions](../../ky/policy/both.rt) to a TypeScript 7.1.2 application on Bun 1.5.0. Both groups had identical fixed Rattle source, an independent proof command, compiler settings, and the same acceptance tests. The original Ky HTTP client was outside this task.
+
+* **Reuse**. The mapper was installed and the runtime plugin preloaded. The task supplied the compiler configuration entry. Agents [re-exported the functions](solutions/r1/binding.ts) and [enabled the mapper](solutions/r1/tsconfig.json).
+* **Manual**. Agents wrote the smallest [TypeScript equivalent](solutions/r2/binding.ts) they wanted for that fixed policy. They could hard-code the domains and results. They had no requirement to implement a parser or general mapper.
+
+AnTT checked the same Rattle file for both groups. The real compiler checked legal calls and ten expected static errors, including mixed dynamic and invalid literal arguments. Bun tested **all 37 valid input tuples** across both functions and 41 dynamic rejections. For the handwritten bindings these tests compare observable behavior with an independent oracle. The Rattle proof alone cannot certify a separate TypeScript implementation.
+
+[All submissions](solutions) · [Raw usage counters](trials.csv) · [Tasks and harness](prepare.mjs) · [Replay](replay.mjs)
+
+| Sum across five runs | Manual | Reuse | Reduction |
+|---|---:|---:|---:|
+| Generated tokens | 3,270 | 1,393 | 57.4% |
+| Uncached input plus output | 13,358 | 11,792 | 11.7% |
+| Total tokens including cached input | 403,330 | 400,509 | 0.7% |
+| Agent time | 103.96 s | 69.71 s | 32.9% |
+
+That works out to **375 fewer generated tokens and 6.85 seconds saved per binding task** on average. Median generated tokens were 641 for manual and 267 for reuse. Median times were 20.37 s and 13.76 s. Reuse used less output and time in all five pairs. Uncached input plus output increased in the first pair.
+
+A separate follow-up test changed the policy for header index 2, updated its postcondition, and changed the test oracle. We kept the bindings fixed. AnTT accepted the new policy. All five mapper bindings followed the edit. All five manual copies still returned the old value and failed the updated test. This demonstrates a concrete maintenance risk of duplicated logic. The follow-up was outside the timed runs.
+
+## Measurement limits
+
+Each trial used a fresh coding agent with the same model, alternating assignment order within successive pairs. Some trials ran concurrently on the same Mac. The first three pairs were followed by two more using the same task. This is a small pilot. Wall time includes tool calls and waiting. The counts include the agent environment and final response. Each agent was told to work only inside its assigned directory, avoid external references and leave the checker uninspected. Isolation relied on instructions.
+
+We excluded installation, formalizing the original policy, wiring the harness, integration with the rest of Ky, and the follow-up mutation. Users starting from a blank project may spend more on setup than they save on the first binding. The trials measure the incremental cost of exposing an existing verified policy. They provide no estimate for a complete Ky rewrite, CPU cost or a universal token saving.
+
+## How big is the reusable implementation?
+
+The [file inventory](source-tokens.csv) records UTF-8 bytes, SHA-256 and text tokens per file at [the tested source revision](https://github.com/Anveio/typescript-rattle/tree/666c26b4a0e5651d86235a06b8322c8735f2d78a). Each file is encoded independently with `o200k_base`, including comments and whitespace.
+
+| Source scope | Text tokens |
+|---|---:|
+| TypeScript implementation and Node entry source | 8,044 |
+| Production Rattle modules | 414 |
+| **Production source** | **8,458** |
+| Mapper tests, AnTT models and proof tests | 24,305 |
+| Build, setup and verification scripts | 1,655 |
+| **Total across these files** | **34,418** |
+
+We excluded the generated Node entry to avoid double counting, along with dependencies, manifests, documentation, CI configuration, examples, benchmark harnesses and third-party fixtures. Agents can import the package without reading every source file.
+
+[Development usage](build.csv) for the TypeScript port and its verification work through the code commit was **60,883 output tokens**, **384,310 uncached input plus output**, and **30,671,591 tokens including cache hits**. These are cumulative-counter deltas for the coordinating session and final counters for three supporting sessions. Of those, 30,287,281 were cached input tokens, including repeated conversation history. The work started with the earlier JavaScript mapper. Earlier development, subsequent benchmarking, publication and monitoring are excluded. The cost of building a reusable tool and the marginal saving from one use are different quantities.
+
+## How much of the mapper has direct proofs?
+
+[The inventory](callables.csv) includes every TypeScript callable body in `mapper/` and `register.ts`, including anonymous callbacks, and every function in the mapper's Rattle modules. **4 of 82 bodies** have direct Rattle contract proofs. Those four are all the Rattle functions used by the mapper. The other 78 TypeScript bodies remain open under this criterion. Module initialization, type aliases, generated declarations and host semantics are additional obligations. See the [proof scope by source file](../../formal/README.md#where-does-the-mapper-use-itself) for the mathematical properties checked on separate models.
+
+## Reproduce the checks
+
+From a clone with [Bun and AnTT set up](../../README.md#prove-the-implementation), run the following. Replaying the ten submissions and the policy edit makes no agent requests. Usage counters remain historical.
+
+```sh
+bun run test:self
+bun bench/self/inventory.mjs
+bun bench/self/replay.mjs
+bun bench/self/plot.mjs
+```
+
+`bun bench/self/inventory.mjs --require-full` exits with failure while any callable body is open. That gate currently fails. For an independent source recount, install `tiktoken==0.14.0` in a Python environment and run `python3 bench/self/count.py --check`.
+
+To collect fresh data, use `bun bench/self/prepare.mjs` once in a clean checkout. Assign each directory under `bench/run/reuse/` to a fresh agent in numeric order. The timed trials ran with Node available on the host. The replay script also supports Bun-only machines by launching the compiler via `bun --bun run tsc`. Supply this prompt, substituting the absolute trial directory.
+
+> Independent coding trial. Work only inside `<directory>`. Read TASK.md and complete it. Use no web, memory, other directories or other agents. Do not inspect the checker implementation. Report success or failure and attempt count.

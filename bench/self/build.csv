@@ -1,0 +1,5 @@
+scope,input_tokens,cached_input_tokens,output_tokens,total_tokens,uncached_plus_output
+integration,10297217,10181512,19541,10316758,135246
+parser_and_signatures,8216826,8135314,17183,8234009,98695
+solver_and_paths,7212885,7147457,13572,7226457,79000
+runtime_and_protocol,4883780,4822998,10587,4894367,71369
