@@ -1,0 +1,29 @@
+// The wire delimiter is CR LF CR LF. Offsets here count bytes.
+#[total]
+pub fn payload_start(separator: u32) -> u32
+    requires { separator ≤ 4294967291 }
+    ensures { result ≡ separator + 4 }
+    ensures { separator < result }
+{
+    separator + 4
+}
+
+// Given a known start inside a buffer, return exactly the remaining units.
+// The same calculation is used with UTF-16 indices in source diagnostics.
+#[total]
+pub fn remaining(size: u32, start: u32) -> u32
+    requires { start ≤ size }
+    ensures { start + result ≡ size }
+    ensures { result ≤ size }
+{
+    size - start
+}
+
+#[total]
+pub fn clamp_offset(requested: u32, limit: u32) -> u32
+    ensures { result ≤ limit }
+    ensures { requested ≤ limit → result ≡ requested }
+    ensures { limit < requested → result ≡ limit }
+{
+    if requested < limit { requested } else { limit }
+}

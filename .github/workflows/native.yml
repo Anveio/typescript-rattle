@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/native.yml'
       - 'src/**/*.rt'
+      - 'mapper/*.rt'
       - 'native/**'
       - 'scripts/native.mjs'
       - 'bench/solutions/**'
@@ -47,6 +48,8 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-fund --no-audit
         id: ready
+      - name: Prove each Rattle module used by the mapper itself
+        run: node scripts/native.mjs mapper/*.rt
       - name: Prove the module imported by TypeScript
         run: node scripts/native.mjs src/cuts.rt
       - name: Prove a conditional with safe subtraction on each path

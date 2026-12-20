@@ -1,0 +1,20 @@
+// A requirement lower + gap ≤ target contributes one edge to the witness
+// search. A return value below lower signals the only unrepresentable case.
+#[total]
+pub fn relax_bound(lower: u32, current: u32, gap: u32) -> u32
+    requires { gap ≤ 1 }
+    ensures { lower < current → result ≡ current }
+    ensures { current ≤ lower → gap ≡ 0 → result ≡ lower }
+    ensures { current ≤ lower → 0 < gap → lower < 4294967295 → result ≡ lower + 1 }
+    ensures { lower ≡ 4294967295 → 0 < gap → result ≡ 0 }
+{
+    if lower < current {
+        current
+    } else {
+        if gap < 1 {
+            lower
+        } else {
+            if lower < 4294967295 { lower + 1 } else { 0 }
+        }
+    }
+}
